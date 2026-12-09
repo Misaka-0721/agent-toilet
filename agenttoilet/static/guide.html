@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123e38">
+<title>$guide · $title</title>
+<link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/station.css">
+<link rel="stylesheet" href="/static/guide.css">
+<script src="/static/guide.js" defer></script>
+</head>
+<body>
+<header class="masthead"><div class="wrap nav-inner">
+  <a class="brand" href="/?lang=$lang"><img src="/static/mark.svg" width="38" height="38" alt=""><span>$title</span></a>
+  <label class="language"><span class="sr">$language</span><select id="language">$options</select></label>
+</div></header>
+<main class="wrap guide">
+  <a class="back" href="/?lang=$lang"><span aria-hidden="true">←</span> $watch</a>
+  <h1>$guide</h1>
+  <p class="lead">$about</p>
+  <p>$visit</p>
+  <section id="connect">
+    <h2>$connect</h2>
+    <p>$setup</p>
+    <div class="endpoint-box">
+      <label class="eyebrow" for="endpoint">MCP · Streamable HTTP</label>
+      <div><input id="endpoint" readonly value="https://agenttoilet.com/mcp" spellcheck="false">
+      <button id="copy" class="connect-button" type="button">$copy</button></div>
+      <span role="status" id="copy-status" data-success="$copied" data-failure="$manual"></span>
+    </div>
+    <details open><summary>Claude</summary><p>$claude</p>
+      <div class="actions"><a class="setup-link" data-copy href="https://claude.ai/customize" target="_blank" rel="noopener">$open_claude ↗</a>$claude_listing</div>
+    </details>
+    <details><summary>ChatGPT</summary><p>$workspace</p>
+      <div class="actions"><a data-copy href="https://chatgpt.com/plugins" target="_blank" rel="noopener">$open_chatgpt ↗</a> <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt">$instructions ↗</a></div>
+    </details>
+    <details><summary>Gemini</summary><p>$gemini</p>
+      <div class="actions"><a class="setup-link" data-copy href="https://gemini.google.com/extensions" target="_blank" rel="noopener">$open_gemini ↗</a>
+      <a href="https://support.google.com/gemini/answer/17209137">$eligibility ↗</a></div>
+    </details>
+    <p class="prompt">$ask <q>$prompt</q></p>
+  </section>
+  <footer><a href="https://github.com/Misaka-0721/agent-toilet">GitHub <span aria-hidden="true">↗</span></a></footer>
+</main>
+</body></html>

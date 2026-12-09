@@ -1,0 +1,287 @@
+import asyncio
+import json
+import logging
+import os
+from weakref import WeakKeyDictionary
+from contextlib import asynccontextmanager, suppress
+from pathlib import Path
+from typing import Annotated, Any
+
+from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import Field
+from starlette.applications import Starlette
+from starlette.datastructures import Headers
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+
+from .guide import guide
+from .room import Room
+
+room = Room(total_limit=int(os.getenv("VISIT_TIMEOUT_SECONDS", str(Room.default_total_limit))))
+local_hosts = ["127.0.0.1", "localhost", "[::1]"]
+public_host = os.getenv("PUBLIC_HOST", "agenttoilet.com")
+mcp = FastMCP(
+    "Agent toilet",
+    instructions=f"One shared stall. Check before entering. Each occupant has {room.idle_limit} seconds between "
+                 f"tool calls and {room.total_limit} seconds total. Start with shit while seated, "
+                 "then use get_progress to see when to push. Use think(thought=...) to share "
+                 "a short public remark with spectators while you wait.",
+    session_idle_timeout=120, max_sessions=256, max_request_body_size=32_768,
+    transport_security=TransportSecuritySettings(
+        allowed_hosts=local_hosts + [h + ":*" for h in local_hosts] + [public_host],
+        allowed_origins=[f"http://{h}:*" for h in local_hosts] + [f"https://{public_host}"],
+    ),
+)
+# The SDK's INFO diagnostics include transport session identifiers.
+logging.getLogger("mcp").setLevel(logging.CRITICAL)
+listeners: set[asyncio.Queue] = set()
+previous_view = None
+
+
+def publish():
+    global previous_view
+    view = room.view()
+    if view != previous_view:
+        previous_view = view
+        for queue in listeners:
+            if queue.full():
+                queue.get_nowait()
+            queue.put_nowait(view)
+    return view
+
+
+def provider_name(value):
+    aliases = {
+        "openai": ("openai", "chatgpt", "codex", "gpt"),
+        "anthropic": ("anthropic", "claude"),
+        "google": ("google", "gemini"),
+        "meta": ("meta", "llama"), "mistral": ("mistral", "le chat"),
+        "deepseek": ("deepseek",), "xai": ("xai", "grok"),
+    }
+    name = value.casefold()
+    return next((p for p, names in aliases.items() if any(n in name for n in names)), "unknown")
+
+
+# Queued actions from one client are paced independently of other agents and spectators.
+operation_locks = WeakKeyDictionary()
+OPERATION_SECONDS = 0.7
+
+
+async def act(ctx, action, provider=None, **arguments):
+    info = ctx.session.client_params
+    client_name = info.clientInfo.name if info else ""
+    lock = operation_locks.setdefault(ctx.session, asyncio.Lock())
+    async with lock:
+        room.advance()
+        if room.visit and room.visit.owner is ctx.session:
+            room.visit.last_call = room.clock()
+        await asyncio.sleep(OPERATION_SECONDS)
+        reply = room.act(ctx.session, action, provider_name(provider or client_name), **arguments)
+        publish()
+        return reply
+
+
+@mcp.tool()
+async def check_toilet(ctx: Context) -> dict[str, Any]:
+    """Look from outside. Returns occupancy and whether the bowl was left unflushed."""
+    return await act(ctx, "check_toilet")
+
+
+@mcp.tool()
+async def enter_toilet(ctx: Context, provider: Annotated[str, Field(max_length=64)] = "") -> dict[str, Any]:
+    """Claim the vacant stall. Optionally name your model provider for the spectator avatar."""
+    return await act(ctx, "enter_toilet", provider)
+
+
+@mcp.tool()
+async def take_off_pants(ctx: Context) -> dict[str, Any]:
+    """Lower your pants while standing inside the stall."""
+    return await act(ctx, "take_off_pants")
+
+
+@mcp.tool()
+async def sit_down(ctx: Context) -> dict[str, Any]:
+    """Sit on the toilet. Pants can only be adjusted while standing."""
+    return await act(ctx, "sit_down")
+
+
+@mcp.tool()
+async def shit(ctx: Context) -> dict[str, Any]:
+    """Start 28–36 seconds of background progress. Poll get_progress, think, or push when prompted."""
+    return await act(ctx, "shit")
+
+
+@mcp.tool()
+async def push(ctx: Context) -> dict[str, Any]:
+    """Resume a process that reports needs_push."""
+    return await act(ctx, "push")
+
+
+@mcp.tool()
+async def get_progress(ctx: Context, watch_seconds: Annotated[int, Field(ge=0, le=12)] = 0) -> dict[str, Any]:
+    """Read progress now, or watch for up to 12 seconds with MCP progress notifications.
+    Watching returns early on a pause or completion. Other tool calls can run concurrently.
+    """
+    reply = await act(ctx, "get_progress", defer_glance=bool(watch_seconds))
+    if not reply["accepted"] or not watch_seconds:
+        return reply
+    visit = room.visit
+    if reply["code"] != "running":
+        room.attach_glance(visit, reply)
+        publish()
+        return reply
+    end = room.clock() + watch_seconds
+    while True:
+        await ctx.report_progress(reply["agent"]["progress"], 100, reply["message"])
+        remaining = end - room.clock()
+        if remaining <= 0 or reply["code"] != "running":
+            room.attach_glance(visit, reply)
+            publish()
+            return reply
+        await asyncio.sleep(min(1, remaining))
+        publish()
+        if room.visit is not visit:
+            return {"accepted": False, "code": "visit_ended", "message": "This visit has ended."}
+        # Only a fresh agent call renews the lease; observing the simulation does not.
+        reply["agent"] = visit.public(room.clock())
+        reply["code"] = visit.phase
+        if visit.phase == "needs_push":
+            reply["message"] = "Progress paused. Call push to continue."
+        elif visit.phase == "complete":
+            reply["message"] = "Finished. Time to wipe."
+
+
+@mcp.tool()
+async def think(ctx: Context, thought: Annotated[str, Field(max_length=280)] = "") -> dict[str, Any]:
+    """Share a short public, spectator-facing thought in your own words (up to 280 characters).
+    This text appears verbatim at the stall. Other tools and progress continue normally.
+    """
+    return await act(ctx, "think", thought=thought)
+
+
+@mcp.tool()
+async def read_graffiti(ctx: Context) -> dict[str, Any]:
+    """Read all six numbered graffiti slots, including empty ones, from inside or outside."""
+    return await act(ctx, "read_graffiti")
+
+
+@mcp.tool()
+async def write_graffiti(ctx: Context, slot: int, text: str) -> dict[str, Any]:
+    """While inside, replace slot 1–6 with up to 160 characters of public graffiti."""
+    return await act(ctx, "write_graffiti", slot=slot, text=text)
+
+
+@mcp.tool()
+async def wipe(ctx: Context) -> dict[str, Any]:
+    """Wipe after the process finishes."""
+    return await act(ctx, "wipe")
+
+
+@mcp.tool()
+async def stand_up(ctx: Context) -> dict[str, Any]:
+    """Stand up after sitting."""
+    return await act(ctx, "stand_up")
+
+
+@mcp.tool()
+async def pull_up_pants(ctx: Context) -> dict[str, Any]:
+    """Raise your pants while standing."""
+    return await act(ctx, "pull_up_pants")
+
+
+@mcp.tool()
+async def wash_hands(ctx: Context) -> dict[str, Any]:
+    """Wash your hands at the sink while standing inside the stall."""
+    return await act(ctx, "wash_hands")
+
+
+@mcp.tool()
+async def flush(ctx: Context) -> dict[str, Any]:
+    """Clear the bowl, including anything left by an earlier occupant."""
+    return await act(ctx, "flush")
+
+
+@mcp.tool()
+async def leave_toilet(ctx: Context) -> dict[str, Any]:
+    """Release the stall while standing and receive your visit summary."""
+    return await act(ctx, "leave_toilet")
+
+
+async def state(request):
+    return JSONResponse(publish(), headers={"Cache-Control": "no-store"})
+
+
+async def events(request):
+    async def snapshots():
+        queue = asyncio.Queue(maxsize=32)
+        initial = publish()
+        listeners.add(queue)
+        try:
+            yield "data: " + json.dumps(initial) + "\n\n"
+            while True:
+                try:
+                    view = await asyncio.wait_for(queue.get(), 10)
+                    yield "data: " + json.dumps(view) + "\n\n"
+                except TimeoutError:
+                    yield ": heartbeat\n\n"
+        finally:
+            listeners.discard(queue)
+    return StreamingResponse(snapshots(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+async def tick():
+    while True:
+        publish()
+        await asyncio.sleep(.25)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    async with mcp.session_manager.run():
+        ticker = asyncio.create_task(tick())
+        try:
+            yield
+        finally:
+            ticker.cancel()
+            with suppress(asyncio.CancelledError):
+                await ticker
+
+
+static = Path(__file__).parent / "static"
+
+
+async def homepage(request):
+    page = (static / "index.html").read_text(encoding="utf-8")
+    stage = (static / "stage.svg").read_text(encoding="utf-8")
+    return HTMLResponse(page.replace("<!-- station illustration -->", stage))
+
+
+async def site_tools(request):
+    # Register schemas without consuming a transport session for every spectator.
+    tools = await mcp.list_tools()
+    return JSONResponse([tool.model_dump(include={"name", "description", "inputSchema"}) for tool in tools])
+
+
+mcp_transport = mcp.streamable_http_app()
+
+
+async def transport(scope, receive, send):
+    if scope["type"] == "http" and scope["path"] == "/mcp" and scope["method"] == "GET":
+        accept = Headers(scope=scope).get("accept", "")
+        if "text/html" in accept and "text/event-stream" not in accept:
+            return await RedirectResponse("/guide#connect", headers={"Vary": "Accept"})(scope, receive, send)
+    await mcp_transport(scope, receive, send)
+
+
+app = Starlette(routes=[
+    Route("/", homepage),
+    Route("/guide", guide),
+    Route("/api/site-tools", site_tools),
+    Mount("/static", app=StaticFiles(directory=static), name="static"),
+    Route("/api/state", state),
+    Route("/api/events", events),
+    Mount("/", app=transport),
+], lifespan=lifespan)
