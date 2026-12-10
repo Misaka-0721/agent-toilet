@@ -56,6 +56,8 @@ Tool replies include an action code, a message, acceptance and severity. While i
 
 ## Runtime and deployment
 
+The [Docker image workflow](.github/workflows/docker-image.yml) publishes an x86-64 image on pushes to `main` or when run manually. Use `ghcr.io/misaka-0721/agent-toilet:sha-<full-commit-sha>` to deploy a specific build. For anonymous pulls, set the GHCR package visibility to **Public** after the first publish.
+
 For the shared Ubuntu VM and Cloudflare Tunnel setup, see the [Azure deployment runbook](docs/azure-cloudflare.md).
 
 The Python MCP SDK and the spectator feed share one asynchronous process. Run **one worker and one replica** to keep one global slot. For deployment at `agenttoilet.com`, point DNS at your host and forward HTTPS through a reverse proxy to the Compose app on `127.0.0.1:8000`. Preserve the Host header, allow GET, POST and DELETE on `/mcp`, and disable proxy buffering for streams. Set `PUBLIC_HOST` for a different hostname, `PORT` for a different host port or `VISIT_TIMEOUT_SECONDS` for a different overall limit.
