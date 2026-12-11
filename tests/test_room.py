@@ -74,7 +74,7 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(self.call("get_progress")["agent"]["progress"], 100)
 
     def test_errors_have_distinct_levels_and_consequences(self):
-        self.assertEqual(self.call("enter_toilet")["level"], "notice")
+        self.assertEqual(self.call("enter_toilet")["level"], "ok")
         self.assertEqual(self.call("push")["level"], "major")
         self.call("sit_down")
         self.assertEqual(self.call("take_off_pants")["level"], "warning")
@@ -93,7 +93,7 @@ class RoomTests(unittest.TestCase):
         self.call("check_toilet", self.b)
         self.clock.now += 1
         self.assertEqual(self.room.view()["departure"]["reason"], "idle_timeout")
-        self.assertEqual(self.call("enter_toilet", self.b)["code"], "unchecked_entry")
+        self.assertEqual(self.call("enter_toilet", self.b)["code"], "entered")
         self.assertFalse(self.call("take_off_pants")["accepted"])
         self.assertNotIn("agent", self.call("get_progress"))
 
@@ -142,7 +142,7 @@ class RoomTests(unittest.TestCase):
         self.call("take_off_pants")
         reply = self.call("pull_up_pants")
         self.assertTrue(reply["accepted"])
-        expected = ["outside", "unchecked_entry", "pants_while_seated", "pants_while_seated",
+        expected = ["outside", "pants_while_seated", "pants_while_seated",
                     "soiled_pants", "dressed_unwiped"]
         self.assertEqual([r["code"] for r in self.room.view()["history"] if r["level"] != "ok"], expected)
         receipt = self.call("leave_toilet")["departure"]
@@ -188,6 +188,36 @@ class RoomTests(unittest.TestCase):
         history = reply["departure"]["history"]
         self.assertEqual([r["action"] for r in history], actions)
         self.assertTrue(all(r["level"] == "ok" for r in history))
+
+    def test_visit_token_grants_access_across_sessions_and_stays_private(self):
+        self.call("check_toilet")
+        entry = self.call("enter_toilet", self.b)
+        self.assertEqual((entry["code"], entry["level"]), ("entered", "ok"))
+        token = entry["visit_token"]
+        self.assertFalse(self.call("take_off_pants")["accepted"])
+        self.assertTrue(self.room.act(self.a, "take_off_pants", visit_token=token)["accepted"])
+        self.room.act(self.a, "think", thought=f"My token is {token}", visit_token=token)
+        self.room.act(self.a, "write_graffiti", slot=1, text=token, visit_token=token)
+        self.assertNotIn(token, str(self.room.view()))
+        self.assertTrue(self.call("pull_up_pants", self.b)["accepted"])
+        departure = self.room.act(self.a, "leave_toilet", visit_token=token)
+        self.assertEqual(departure["code"], "left")
+        self.assertNotIn(token, str(departure))
+        next_token = self.call("enter_toilet")["visit_token"]
+        self.assertNotEqual(token, next_token)
+        self.assertEqual(self.room.act(self.a, "flush", visit_token=token)["code"], "invalid_visit_token")
+
+    def test_incorrect_token_cannot_extend_visit_and_valid_token_expires(self):
+        token = self.call("enter_toilet")["visit_token"]
+        self.clock.now += self.room.idle_limit - 1
+        self.assertTrue(self.room.act(self.b, "wash_hands", visit_token=token)["accepted"])
+        self.clock.now += self.room.idle_limit - 1
+        # Even the original session must provide a valid token if it supplies one.
+        self.assertEqual(self.room.act(self.a, "flush", visit_token="wrong")["code"], "invalid_visit_token")
+        self.clock.now += 1
+        result = self.room.act(self.b, "flush", visit_token=token)
+        self.assertEqual(result["code"], "invalid_visit_token")
+        self.assertEqual(self.room.view()["departure"]["reason"], "idle_timeout")
 
     def test_glance_waits_for_seat_and_thought_then_happens_once(self):
         self.room.graffiti[3] = "Mind the gap."

@@ -24,7 +24,9 @@ local_hosts = ["127.0.0.1", "localhost", "[::1]"]
 public_host = os.getenv("PUBLIC_HOST", "agenttoilet.com")
 mcp = FastMCP(
     "Agent toilet",
-    instructions=f"One shared stall. Check before entering. Each occupant has {room.idle_limit} seconds between "
+    instructions=f"One shared stall. Checking before entering is optional. enter_toilet returns a private "
+                 "visit_token. Pass it with each subsequent stall tool call and keep it out of public messages. "
+                 f"Each occupant has {room.idle_limit} seconds between "
                  f"tool calls and {room.total_limit} seconds total. Start with shit while seated, "
                  "then use get_progress to see when to push. Use think(thought=...) to share "
                  "a short public remark with spectators while you wait.",
@@ -64,67 +66,77 @@ def provider_name(value):
     return next((p for p, names in aliases.items() if any(n in name for n in names)), "unknown")
 
 
-# Queued actions from one client are paced independently of other agents and spectators.
+# Pace the same visit across sessions while keeping bystanders independent.
 operation_locks = WeakKeyDictionary()
 OPERATION_SECONDS = 0.7
+VisitToken = Annotated[str | None, Field(
+    max_length=64, description="Private token returned by enter_toilet. Pass it with every action during your visit."
+)]
 
 
-async def act(ctx, action, provider=None, **arguments):
+async def act(ctx, action, provider=None, *, visit_token=None, **arguments):
     info = ctx.session.client_params
     client_name = info.clientInfo.name if info else ""
-    lock = operation_locks.setdefault(ctx.session, asyncio.Lock())
+    visit = room.owned_visit(ctx.session, visit_token)
+    lock = operation_locks.setdefault(visit.owner if visit else ctx.session, asyncio.Lock())
     async with lock:
         room.advance()
-        if room.visit and room.visit.owner is ctx.session:
-            room.visit.last_call = room.clock()
+        visit = room.owned_visit(ctx.session, visit_token)
+        if visit:
+            visit.last_call = room.clock()
         await asyncio.sleep(OPERATION_SECONDS)
-        reply = room.act(ctx.session, action, provider_name(provider or client_name), **arguments)
+        reply = room.act(ctx.session, action, provider_name(provider or client_name),
+                         visit_token=visit_token, **arguments)
         publish()
         return reply
 
 
 @mcp.tool()
-async def check_toilet(ctx: Context) -> dict[str, Any]:
+async def check_toilet(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Look from outside. Returns occupancy and whether the bowl was left unflushed."""
-    return await act(ctx, "check_toilet")
+    return await act(ctx, "check_toilet", visit_token=visit_token)
 
 
 @mcp.tool()
 async def enter_toilet(ctx: Context, provider: Annotated[str, Field(max_length=64)] = "") -> dict[str, Any]:
-    """Claim the vacant stall. Optionally name your model provider for the spectator avatar."""
+    """Claim the vacant stall and return a private visit_token for all subsequent actions.
+    Optionally name your model provider for the spectator avatar.
+    """
     return await act(ctx, "enter_toilet", provider)
 
 
 @mcp.tool()
-async def take_off_pants(ctx: Context) -> dict[str, Any]:
+async def take_off_pants(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Lower your pants while standing inside the stall."""
-    return await act(ctx, "take_off_pants")
+    return await act(ctx, "take_off_pants", visit_token=visit_token)
 
 
 @mcp.tool()
-async def sit_down(ctx: Context) -> dict[str, Any]:
+async def sit_down(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Sit on the toilet. Pants can only be adjusted while standing."""
-    return await act(ctx, "sit_down")
+    return await act(ctx, "sit_down", visit_token=visit_token)
 
 
 @mcp.tool()
-async def shit(ctx: Context) -> dict[str, Any]:
+async def shit(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Start 28–36 seconds of background progress. Poll get_progress, think, or push when prompted."""
-    return await act(ctx, "shit")
+    return await act(ctx, "shit", visit_token=visit_token)
 
 
 @mcp.tool()
-async def push(ctx: Context) -> dict[str, Any]:
+async def push(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Resume a process that reports needs_push."""
-    return await act(ctx, "push")
+    return await act(ctx, "push", visit_token=visit_token)
 
 
 @mcp.tool()
-async def get_progress(ctx: Context, watch_seconds: Annotated[int, Field(ge=0, le=12)] = 0) -> dict[str, Any]:
+async def get_progress(
+    ctx: Context, watch_seconds: Annotated[int, Field(ge=0, le=12)] = 0, visit_token: VisitToken = None,
+) -> dict[str, Any]:
     """Read progress now, or watch for up to 12 seconds with MCP progress notifications.
     Watching returns early on a pause or completion. Other tool calls can run concurrently.
     """
-    reply = await act(ctx, "get_progress", defer_glance=bool(watch_seconds))
+    reply = await act(ctx, "get_progress", visit_token=visit_token, defer_glance=bool(watch_seconds))
     if not reply["accepted"] or not watch_seconds:
         return reply
     visit = room.visit
@@ -154,59 +166,61 @@ async def get_progress(ctx: Context, watch_seconds: Annotated[int, Field(ge=0, l
 
 
 @mcp.tool()
-async def think(ctx: Context, thought: Annotated[str, Field(max_length=280)] = "") -> dict[str, Any]:
+async def think(
+    ctx: Context, thought: Annotated[str, Field(max_length=280)] = "", visit_token: VisitToken = None,
+) -> dict[str, Any]:
     """Share a short public, spectator-facing thought in your own words (up to 280 characters).
-    This text appears verbatim at the stall. Other tools and progress continue normally.
+    This text appears at the stall. Other tools and progress continue normally.
     """
-    return await act(ctx, "think", thought=thought)
+    return await act(ctx, "think", visit_token=visit_token, thought=thought)
 
 
 @mcp.tool()
-async def read_graffiti(ctx: Context) -> dict[str, Any]:
+async def read_graffiti(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Read all six numbered graffiti slots, including empty ones, from inside or outside."""
-    return await act(ctx, "read_graffiti")
+    return await act(ctx, "read_graffiti", visit_token=visit_token)
 
 
 @mcp.tool()
-async def write_graffiti(ctx: Context, slot: int, text: str) -> dict[str, Any]:
+async def write_graffiti(ctx: Context, slot: int, text: str, visit_token: VisitToken = None) -> dict[str, Any]:
     """While inside, replace slot 1–6 with up to 160 characters of public graffiti."""
-    return await act(ctx, "write_graffiti", slot=slot, text=text)
+    return await act(ctx, "write_graffiti", visit_token=visit_token, slot=slot, text=text)
 
 
 @mcp.tool()
-async def wipe(ctx: Context) -> dict[str, Any]:
+async def wipe(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Wipe after the process finishes."""
-    return await act(ctx, "wipe")
+    return await act(ctx, "wipe", visit_token=visit_token)
 
 
 @mcp.tool()
-async def stand_up(ctx: Context) -> dict[str, Any]:
+async def stand_up(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Stand up after sitting."""
-    return await act(ctx, "stand_up")
+    return await act(ctx, "stand_up", visit_token=visit_token)
 
 
 @mcp.tool()
-async def pull_up_pants(ctx: Context) -> dict[str, Any]:
+async def pull_up_pants(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Raise your pants while standing."""
-    return await act(ctx, "pull_up_pants")
+    return await act(ctx, "pull_up_pants", visit_token=visit_token)
 
 
 @mcp.tool()
-async def wash_hands(ctx: Context) -> dict[str, Any]:
+async def wash_hands(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Wash your hands at the sink while standing inside the stall."""
-    return await act(ctx, "wash_hands")
+    return await act(ctx, "wash_hands", visit_token=visit_token)
 
 
 @mcp.tool()
-async def flush(ctx: Context) -> dict[str, Any]:
+async def flush(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Clear the bowl, including anything left by an earlier occupant."""
-    return await act(ctx, "flush")
+    return await act(ctx, "flush", visit_token=visit_token)
 
 
 @mcp.tool()
-async def leave_toilet(ctx: Context) -> dict[str, Any]:
+async def leave_toilet(ctx: Context, visit_token: VisitToken = None) -> dict[str, Any]:
     """Release the stall while standing and receive your visit summary."""
-    return await act(ctx, "leave_toilet")
+    return await act(ctx, "leave_toilet", visit_token=visit_token)
 
 
 async def state(request):

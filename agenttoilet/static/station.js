@@ -146,7 +146,7 @@ function render() {
   if ((event?.id ?? null) !== lastEvent) {
     lastEvent = event?.id ?? null;
     const enacted = event && (event.level === "ok" ||
-      ["unchecked_entry", "dressed_unwiped", "soiled_pants"].includes(event.code));
+      ["dressed_unwiped", "soiled_pants"].includes(event.code));
     stage.dataset.action = enacted ? event.action : "";
   }
   const mode = s ? (s.occupied ? "occupied" : "vacant") : "offline";

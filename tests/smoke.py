@@ -73,9 +73,18 @@ async def main():
                 await call(b, "check_toilet")
                 entries = await asyncio.gather(call(a, "enter_toilet"), call(b, "enter_toilet"))
                 assert sum(reply["accepted"] for reply in entries) == 1
-                owner, observer = (a, b) if entries[0]["accepted"] else (b, a)
+                winner = 0 if entries[0]["accepted"] else 1
+                owner, observer = (a, b) if winner == 0 else (b, a)
+                assert entries[winner]["code"] == "entered"
+                token = entries[winner]["visit_token"]
+                assert "visit_token" not in entries[1 - winner]
                 assert not (await call(observer, "flush"))["accepted"]
-                for action in ("take_off_pants", "sit_down", "shit"):
+                before = monotonic()
+                await asyncio.gather(call(owner, "get_progress"),
+                                     call(observer, "get_progress", visit_token=token))
+                assert monotonic() - before >= 1.39, "Changing sessions bypassed visit pacing"
+                assert (await call(observer, "take_off_pants", visit_token=token))["accepted"]
+                for action in ("sit_down", "shit"):
                     assert (await call(owner, action))["accepted"]
                 start = monotonic()
                 notifications = []
@@ -83,12 +92,14 @@ async def main():
                 async def progress(value, total, message):
                     notifications.append(value)
 
-                watch = asyncio.create_task(owner.call_tool("get_progress", {"watch_seconds": 2},
-                                                            progress_callback=progress))
+                watch = asyncio.create_task(observer.call_tool(
+                    "get_progress", {"watch_seconds": 2, "visit_token": token}, progress_callback=progress,
+                ))
                 await asyncio.sleep(.1)
                 remark = "I wonder who designed this sign."
                 thought = await call(owner, "think", thought=remark)
-                assert (await http.get("/api/state")).json()["thought"] == remark
+                snapshot = await http.get("/api/state")
+                assert snapshot.json()["thought"] == remark and token not in snapshot.text
                 assert thought["agent"]["phase"] == "running" and not watch.done()
                 assert not (await watch).isError and notifications
                 assert (await call(owner, "write_graffiti", slot=3, text="Platform three"))["accepted"]
@@ -108,19 +119,22 @@ async def main():
                 before_flush = (await http.get("/api/state")).json()
                 assert before_flush["bowl_progress"] == 100
                 assert sum(row["action"] == "glance" for row in before_flush["history"]) == 1
-                for action in ("wipe", "stand_up", "pull_up_pants", "flush", "wash_hands", "leave_toilet"):
-                    assert (await call(owner, action))["accepted"]
+                async with client(base + "/mcp") as reconnected:
+                    for action in ("wipe", "stand_up", "pull_up_pants", "flush", "wash_hands", "leave_toilet"):
+                        assert (await call(reconnected, action, visit_token=token))["accepted"]
+                    assert (await call(reconnected, "flush", visit_token=token))["code"] == "invalid_visit_token"
                 status = (await http.get("/api/state")).json()
                 assert status["departure"]["agent"]["hands_washed"]
                 assert status["thought"] is None and remark not in str(status["departure"])
                 assert status["departure"]["reason"] == "left" and not status["unflushed"]
                 async with asyncio.timeout(3):
                     async for line in lines:
+                        assert token not in line
                         if '"reason": "left"' in line:
                             break
                     else:
                         raise AssertionError("No departure on the live feed")
-                print(f"Verified {len(names)} tools, two competing sessions, live events, "
+                print(f"Verified {len(names)} tools, visit token handoff and privacy, live events, "
                       f"concurrent thought, progress notifications and clean departure in {monotonic()-start:.1f}s.")
     finally:
         if process.returncode is None:

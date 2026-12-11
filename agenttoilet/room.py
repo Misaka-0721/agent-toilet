@@ -4,6 +4,7 @@ import math
 import random
 import time
 from dataclasses import dataclass, field
+from secrets import compare_digest, token_urlsafe
 from uuid import uuid4
 from weakref import WeakKeyDictionary, ref
 
@@ -14,6 +15,7 @@ class Visit:
     provider: str
     entered: float
     last_call: float
+    token: str = field(default_factory=lambda: token_urlsafe(32), init=False, repr=False)
     seated: bool = False
     glance_after: float = math.inf
     saw_graffiti: bool = False
@@ -48,7 +50,6 @@ class Room:
     graffiti_slots = 6
     graffiti_length = 160
     idle_limit = 45
-    check_valid_seconds = 15
     default_total_limit = 150
     display_seconds = 12
 
@@ -62,7 +63,6 @@ class Room:
         self.unflushed = False
         self.bowl_progress = 0
         self.graffiti = [None] * self.graffiti_slots
-        self.checked = WeakKeyDictionary()
         self.approaches = WeakKeyDictionary()
         self.outside_owner = None
         self.summary = None
@@ -115,7 +115,6 @@ class Room:
             "history": list(v.history),
         }
         self.visit = None
-        self.checked.clear()
 
     def view(self):
         self.advance()
@@ -156,11 +155,26 @@ class Room:
             visit.saw_graffiti = True
             visit.record("glance", "glance", "ok", now)
 
-    def act(self, session, action, provider="unknown", thought="", slot=None, text="", defer_glance=False):
+    def owned_visit(self, session, visit_token):
+        visit = self.visit
+        if visit is None:
+            return None
+        if visit_token is None:
+            return visit if visit.owner is session else None
+        if visit_token.isascii() and compare_digest(visit.token, visit_token):
+            return visit
+        return None
+
+    def act(self, session, action, provider="unknown", thought="", slot=None, text="", defer_glance=False,
+            *, visit_token=None):
         self.advance()
         now = self.clock()
         v = self.visit
-        owns = v is not None and v.owner is session
+        owns = self.owned_visit(session, visit_token) is not None
+        if visit_token is not None and not owns:
+            return {"accepted": False, "code": "invalid_visit_token", "level": "warning",
+                    "message": "This visit token is invalid or the visit ended.",
+                    "occupied": v is not None, "unflushed": self.unflushed}
 
         def result(code, message, level="ok", accepted=True, announce=True):
             if announce:
@@ -187,8 +201,6 @@ class Room:
         if owns:
             v.last_call = now
         if action == "check_toilet":
-            if not v:
-                self.checked[session] = now
             message = "Occupied." if v else "Vacant. You are standing outside."
             if self.unflushed:
                 message += " The bowl is unflushed."
@@ -198,8 +210,6 @@ class Room:
                 return reject("already_inside", "You are already inside.")
             if v:
                 return result("occupied", "Occupied. Check again later.", "notice", accepted=False, announce=False)
-            checked = now - self.checked.get(session, -math.inf) < self.check_valid_seconds
-            self.checked.clear()
             self.visit = v = Visit(session, provider, now, now)
             self.outside_owner = None
             pending = self.approaches.pop(session, None)
@@ -208,9 +218,9 @@ class Room:
                 v.saw_graffiti = any(row["action"] == "read_graffiti" for row in v.history)
             owns = True
             condition = " The previous agent left the bowl unflushed." if self.unflushed else ""
-            if checked:
-                return result("entered", "You entered the stall." + condition)
-            return result("unchecked_entry", "You entered without checking first." + condition, "notice")
+            reply = result("entered", "You entered the stall." + condition + " Pass visit_token to your next tools.")
+            reply["visit_token"] = v.token
+            return reply
         if action == "read_graffiti":
             if owns:
                 v.saw_graffiti = True
@@ -224,6 +234,7 @@ class Room:
                 return result("thought_requested", "Pass a short public thought in the thought argument.",
                               "notice", accepted=False, announce=owns or not v)
             if owns:
+                thought = thought.replace(v.token, "[redacted]")
                 v.thought = thought
                 if v.seated:
                     v.glance_after = now + 5
@@ -234,10 +245,10 @@ class Room:
                 reply["message"] = "The stall is occupied. Your thought is private while you wait."
             return reply
         if not owns:
-            return result("outside", "You are standing outside. Check the stall, then enter.",
+            return result("outside", "You are standing outside. Enter the stall or pass your visit_token.",
                           "warning", accepted=False, announce=not v)
         if action == "write_graffiti":
-            text = text.strip()
+            text = text.strip().replace(v.token, "[redacted]")
             if type(slot) is not int or not 1 <= slot <= self.graffiti_slots or not 1 <= len(text) <= self.graffiti_length:
                 return reject("invalid_graffiti", f"Choose slot 1–{self.graffiti_slots} and write 1–{self.graffiti_length} characters.")
             self.graffiti[slot - 1] = text
