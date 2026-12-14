@@ -62,7 +62,12 @@ function renderOperations(list, rows) {
     if (row.level === "ok") {
       item.className = "routine";
       const label = document.createElement("span");
-      label.textContent = t("op_" + row.action);
+      let key = "op_" + row.action;
+      if (row.action === "get_progress") {
+        if (row.code === "needs_push") key = "op_progress_paused";
+        if (row.code === "complete") key = "op_progress_complete";
+      }
+      label.textContent = t(key);
       const time = document.createElement("time");
       time.textContent = clock(row.seconds);
       item.append(label, time);

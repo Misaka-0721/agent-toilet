@@ -29,6 +29,7 @@ class Visit:
     resumed: float = 0
     pause_at: float | None = None
     history: list[dict] = field(default_factory=list)
+    pending_watches: set[int] = field(default_factory=set)
     thought: str | None = None
 
     def record(self, action, code, level, now):
@@ -36,7 +37,7 @@ class Visit:
 
     def progress(self, now):
         work = self.work + (now - self.resumed if self.phase == "running" else 0)
-        return min(100, int(100 * work / self.duration)) if self.duration else 0
+        return min(100, int(100 * (work / self.duration))) if self.duration else 0
 
     def public(self, now):
         return {
@@ -52,6 +53,12 @@ class Room:
     idle_limit = 45
     default_total_limit = 150
     display_seconds = 12
+    progress_messages = {
+        "idle": "Ready to start.",
+        "running": "Still going. Try get_progress with watch_seconds=8. It returns early if you need to push.",
+        "needs_push": "Progress paused. Call push to continue.",
+        "complete": "Finished. Time to wipe.",
+    }
 
     def __init__(self, total_limit=default_total_limit, clock=time.monotonic, rng=None):
         if not math.isfinite(total_limit) or total_limit <= 0:
@@ -105,6 +112,9 @@ class Room:
 
     def depart(self, reason, when, level="ok"):
         v = self.visit
+        # A kick can finish the visit before the waiting MCP calls wake up.
+        for index in v.pending_watches:
+            v.history[index] = {**v.history[index], "code": "visit_ended"}
         pose = v.public(when)
         self.signal("leave_toilet", reason, v.provider, level)
         self.summary = {
@@ -115,6 +125,19 @@ class Room:
             "history": list(v.history),
         }
         self.visit = None
+
+    def countdowns(self, now):
+        v = self.visit
+        return {
+            "idle_remaining": max(0, math.ceil(v.last_call + self.idle_limit - now)) if v else None,
+            "visit_remaining": max(0, math.ceil(v.entered + self.total_limit - now)) if v else None,
+        }
+
+    def update_occupant_reply(self, reply, now):
+        reply["agent"] = self.visit.public(now)
+        reply.update(self.countdowns(now))
+        if reply["visit_remaining"] < 30:
+            reply["time_warning"] = "Last call! Finish up and call leave_toilet before you get kicked out."
 
     def view(self):
         self.advance()
@@ -128,8 +151,7 @@ class Room:
         return {
             "occupied": v is not None, "unflushed": self.unflushed,
             "agent": v.public(now) if v else None,
-            "idle_remaining": max(0, math.ceil(v.last_call + self.idle_limit - now)) if v else None,
-            "visit_remaining": max(0, math.ceil(v.entered + self.total_limit - now)) if v else None,
+            **self.countdowns(now),
             "event": self.event, "departure": self.summary,
             "thought": v.thought if v else (self.event or {}).get("thought"),
             "graffiti": self.wall(), "bowl_progress": self.bowl_progress,
@@ -189,8 +211,10 @@ class Room:
                 self.approaches[session] = (now, rows)
             reply = {"accepted": accepted, "code": code, "level": level, "message": message,
                      "occupied": self.visit is not None, "unflushed": self.unflushed}
-            if owns and self.visit:
+            if owns and code == "left":
                 reply["agent"] = v.public(now)
+            elif owns:
+                self.update_occupant_reply(reply, now)
                 if not defer_glance:
                     self.attach_glance(v, reply)
             return reply
@@ -282,7 +306,9 @@ class Room:
             v.soiled = v.pants_up
             self.unflushed = self.unflushed or not v.pants_up
             level = "major" if v.soiled else "ok"
-            message = "Started. Call get_progress about once a second and push if asked. You can think or read and write graffiti meanwhile."
+            message = ("You've got about half a minute to yourself. Share a public thought with think, "
+                       "or leave a message for the next visitor with write_graffiti. "
+                       "Call get_progress with watch_seconds=8 and push only if it reports needs_push.")
             if v.soiled:
                 message = "Your pants are soiled. " + message
             return result("soiled_pants" if v.soiled else "started", message, level)
@@ -293,9 +319,7 @@ class Room:
                 return reject("push_unneeded", "Push only when get_progress reports needs_push.", "notice")
             v.phase, v.resumed = "running", now
         elif action == "get_progress":
-            messages = {"idle": "Ready to start.", "running": "In progress. Check again in about a second.",
-                        "needs_push": "Progress paused. Call push to continue.", "complete": "Finished. Time to wipe."}
-            return result(v.phase, messages[v.phase], announce=False)
+            return result(v.phase, self.progress_messages[v.phase], announce=False)
         elif action == "wipe":
             if v.phase != "complete":
                 return reject("wipe_too_soon", "Finish before wiping.")
@@ -325,6 +349,9 @@ class Room:
             if not v.pants_up:
                 issues.append("pants down")
                 v.record(action, "left_undressed", "warning", now)
+            if v.phase == "complete" and not v.hands_washed:
+                issues.append("unwashed hands")
+                v.record(action, "left_unwashed", "warning", now)
             reply = result("left", "Left the stall." if not issues else "Left with " + ", ".join(issues) + ".",
                            "warning" if issues else "ok", announce=False)
             self.depart("left", now, reply["level"])

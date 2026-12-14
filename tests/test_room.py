@@ -47,7 +47,7 @@ class RoomTests(unittest.TestCase):
         self.start()
         seconds = self.finish()
         self.assertTrue(28 <= seconds <= 38)
-        for action in ("wipe", "stand_up", "pull_up_pants"):
+        for action in ("wipe", "stand_up", "pull_up_pants", "wash_hands"):
             self.assertTrue(self.call(action)["accepted"])
         summary = self.call("leave_toilet")["departure"]
         self.assertEqual(summary["incidents"]["warning"], 1)
@@ -119,12 +119,48 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(self.room.view()["departure"], next_departure)
         self.assertTrue(self.room.view()["unflushed"])
 
+    def test_visit_clocks_and_last_call_warning(self):
+        self.room.total_limit = 40
+        entry = self.call("enter_toilet")
+        self.assertEqual((entry["idle_remaining"], entry["visit_remaining"]), (45, 40))
+        self.assertNotIn("time_warning", entry)
+        self.clock.now += 10
+        self.assertNotIn("time_warning", self.call("check_toilet"))
+        self.clock.now += 1
+        self.assertNotIn("visit_remaining", self.call("check_toilet", self.b))
+        rejected = self.call("stand_up")
+        self.assertFalse(rejected["accepted"])
+        self.assertEqual(rejected["visit_remaining"], 29)
+        self.assertIn("leave_toilet", rejected["time_warning"])
+        self.clock.now += 4
+        reply = self.room.act(self.b, "think", thought="Last train!", visit_token=entry["visit_token"])
+        self.assertEqual((reply["idle_remaining"], reply["visit_remaining"]), (45, 25))
+        self.assertIn("time_warning", reply)
+        self.assertEqual(self.room.view()["thought"], "Last train!")
+        self.assertNotIn("time_warning", self.call("leave_toilet"))
+
+    def test_leaving_after_wiping_without_washing(self):
+        self.call("enter_toilet")
+        self.call("wash_hands")
+        for action in ("take_off_pants", "sit_down", "shit"):
+            self.call(action)
+        self.finish()
+        for action in ("wipe", "stand_up", "pull_up_pants", "flush"):
+            self.call(action)
+        reply = self.call("leave_toilet")
+        self.assertTrue(reply["accepted"])
+        self.assertEqual(reply["level"], "warning")
+        self.assertIn("unwashed hands", reply["message"])
+        self.assertEqual(reply["departure"]["incidents"]["warning"], 1)
+        self.assertEqual(reply["departure"]["history"][-1]["code"], "left_unwashed")
+
     def test_clean_exit_after_no_pause(self):
-        self.room.rng.seed(1)
+        self.room.rng.seed(8)
         self.start()
         self.finish()
         self.assertEqual(self.call("get_progress")["code"], "complete")
-        for action in ("wipe", "flush", "stand_up", "pull_up_pants"):
+        self.assertEqual(self.room.view()["bowl_progress"], 100)
+        for action in ("wipe", "flush", "stand_up", "pull_up_pants", "wash_hands"):
             self.assertTrue(self.call(action)["accepted"])
         summary = self.call("leave_toilet")["departure"]
         self.assertFalse(summary["unflushed"])
@@ -146,8 +182,9 @@ class RoomTests(unittest.TestCase):
                     "soiled_pants", "dressed_unwiped"]
         self.assertEqual([r["code"] for r in self.room.view()["history"] if r["level"] != "ok"], expected)
         receipt = self.call("leave_toilet")["departure"]
-        self.assertEqual([r["code"] for r in receipt["history"] if r["level"] != "ok"], expected + ["left_unwiped"])
-        self.assertEqual(sum(receipt["incidents"].values()), len(expected) + 1)
+        self.assertEqual([r["code"] for r in receipt["history"] if r["level"] != "ok"],
+                         expected + ["left_unwiped", "left_unwashed"])
+        self.assertEqual(sum(receipt["incidents"].values()), len(expected) + 2)
         self.call("enter_toilet", self.b)
         self.assertEqual(len(self.room.view()["history"]), 1)
 

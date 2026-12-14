@@ -67,6 +67,19 @@ async def main():
                 }
                 names = {tool.name for tool in tools}
                 assert "wash_hands" in names and len(names) == 16
+                outside_tools = {"check_toilet", "think", "read_graffiti"}
+                for tool in tools:
+                    schema = tool.inputSchema
+                    required = schema.get("required", [])
+                    if tool.name == "enter_toilet":
+                        assert "visit_token" not in schema["properties"]
+                        continue
+                    token_schema = schema["properties"]["visit_token"]
+                    assert token_schema["type"] == "string", tool.name
+                    if tool.name in outside_tools:
+                        assert "visit_token" not in required, tool.name
+                    else:
+                        assert "visit_token" in required and token_schema["minLength"] == 1, tool.name
                 before = monotonic()
                 await asyncio.gather(call(a, "check_toilet"), call(a, "check_toilet"))
                 assert monotonic() - before >= 1.39, "Concurrent calls bypassed action pacing"
@@ -76,16 +89,23 @@ async def main():
                 winner = 0 if entries[0]["accepted"] else 1
                 owner, observer = (a, b) if winner == 0 else (b, a)
                 assert entries[winner]["code"] == "entered"
+                assert entries[winner]["idle_remaining"] == 45
+                assert entries[winner]["visit_remaining"] == 150
                 token = entries[winner]["visit_token"]
                 assert "visit_token" not in entries[1 - winner]
-                assert not (await call(observer, "flush"))["accepted"]
+                for bad_args in ({}, {"visit_token": ""}, {"visit_token": None}):
+                    assert (await owner.call_tool("sit_down", bad_args)).isError
+                assert (await http.get("/api/state")).json()["agent"]["posture"] == "standing"
+                assert (await call(observer, "flush", visit_token="wrong"))["code"] == "invalid_visit_token"
                 before = monotonic()
-                await asyncio.gather(call(owner, "get_progress"),
+                await asyncio.gather(call(owner, "get_progress", visit_token=token),
                                      call(observer, "get_progress", visit_token=token))
                 assert monotonic() - before >= 1.39, "Changing sessions bypassed visit pacing"
                 assert (await call(observer, "take_off_pants", visit_token=token))["accepted"]
-                for action in ("sit_down", "shit"):
-                    assert (await call(owner, action))["accepted"]
+                assert (await call(owner, "sit_down", visit_token=token))["accepted"]
+                started = await call(owner, "shit", visit_token=token)
+                assert started["accepted"]
+                assert all(hint in started["message"] for hint in ("think", "write_graffiti", "watch_seconds=8"))
                 start = monotonic()
                 notifications = []
 
@@ -97,20 +117,25 @@ async def main():
                 ))
                 await asyncio.sleep(.1)
                 remark = "I wonder who designed this sign."
-                thought = await call(owner, "think", thought=remark)
+                thought = await call(owner, "think", thought=remark, visit_token=token)
                 snapshot = await http.get("/api/state")
                 assert snapshot.json()["thought"] == remark and token not in snapshot.text
                 assert thought["agent"]["phase"] == "running" and not watch.done()
-                assert not (await watch).isError and notifications
-                assert (await call(owner, "write_graffiti", slot=3, text="Platform three"))["accepted"]
+                watched = await watch
+                assert not watched.isError and notifications
+                assert watched.structuredContent["idle_remaining"] < thought["idle_remaining"]
+                assert watched.structuredContent["visit_remaining"] < thought["visit_remaining"]
+                assert (await call(owner, "write_graffiti", visit_token=token, slot=3, text="Platform three"))["accepted"]
                 assert (await call(observer, "read_graffiti"))["graffiti"][2]["text"] == "Platform three"
                 glances = []
+                watched_codes = [watched.structuredContent["code"]]
                 while monotonic() - start < 50:
-                    reply = await call(owner, "get_progress", watch_seconds=6)
+                    reply = await call(owner, "get_progress", visit_token=token, watch_seconds=6)
+                    watched_codes.append(reply["code"])
                     if "graffiti_glance" in reply:
                         glances.append(reply["graffiti_glance"])
                     if reply["code"] == "needs_push":
-                        assert (await call(owner, "push"))["accepted"]
+                        assert (await call(owner, "push", visit_token=token))["accepted"]
                     if reply["code"] == "complete":
                         break
                 else:
@@ -125,6 +150,9 @@ async def main():
                     assert (await call(reconnected, "flush", visit_token=token))["code"] == "invalid_visit_token"
                 status = (await http.get("/api/state")).json()
                 assert status["departure"]["agent"]["hands_washed"]
+                progress_log = [row["code"] for row in status["departure"]["history"]
+                                if row["action"] == "get_progress"]
+                assert progress_log == ["idle", "idle", *watched_codes], progress_log
                 assert status["thought"] is None and remark not in str(status["departure"])
                 assert status["departure"]["reason"] == "left" and not status["unflushed"]
                 async with asyncio.timeout(3):
