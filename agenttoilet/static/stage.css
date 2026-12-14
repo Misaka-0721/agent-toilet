@@ -209,17 +209,48 @@
   }
 }
 
+/* Feet on the tile at (677, 288), hands under the spout at (721, 190). */
 #stall-stage[data-state="standing"][data-action="wash_hands"] .at-agent-position {
-  transform: translate(699px, 255px);
+  transform:translate(677px,288px);
+  transition-duration:360ms;
 }
-#stall-stage[data-action="wash_hands"] .at-running-tap {
-  display: inline;
-  animation: at-run-tap .45s linear 4;
+[data-action="wash_hands"] .at-stand .at-arm { animation:at-wash-near 2s ease-in-out }
+[data-action="wash_hands"] .at-far-arm { animation:at-wash-far 2s ease-in-out }
+[data-action="wash_hands"] .at-wash { animation:at-wash-water 2s linear }
+[data-action="wash_hands"] .at-running-tap { animation:at-wash-flow .16s linear 13 }
+[data-action="wash_hands"] .at-suds { animation:at-wash-rub .2s ease-in-out 10 alternate }
+[data-action="wash_hands"] .at-bubbles { animation:at-wash-rise .5s ease-out 4 }
+@keyframes at-wash-near {
+  0%, 12%, 100% { d:path("M6-85L13-69 21-60") }
+  22%, 42%, 62%, 82% { d:path("M6-85L24-78 41-94") }
+  32%, 52%, 72%, 92% { d:path("M6-85L27-83 47-97") }
 }
-@keyframes at-run-tap { to { stroke-dashoffset: -6; } }
+@keyframes at-wash-far {
+  0%, 12%, 100% { opacity:0; d:path("M6-85L13-69 21-60") }
+  22%, 42%, 62%, 82% { opacity:1; d:path("M6-85L24-88 47-98") }
+  32%, 52%, 72%, 92% { opacity:1; d:path("M6-85L21-87 40-100") }
+}
+@keyframes at-wash-water { 0%, 18%, 95%, 100% { opacity:0 } 22%, 90% { opacity:1 } }
+@keyframes at-wash-flow { to { stroke-dashoffset:-6 } }
+@keyframes at-wash-rub { to { transform:translate(3px,-1px) } }
+@keyframes at-wash-rise {
+  from { opacity:0; transform:translateY(3px) }
+  35% { opacity:1 }
+  to { opacity:0; transform:translateY(-11px) }
+}
 
-.at-door-panel { transform-origin:123px 182px; transition:transform .45s ease }
-[data-door="open"] .at-door-panel { transform:scaleX(.55) }
+/* Project the free edge towards the floor while the hinge line stays fixed. */
+.at-door-panel { transform-origin:178px 174px; --swing:.45s }
+.at-door-panel, .at-door-panel > path, .at-door-vent {
+  transition:transform var(--swing) ease, d var(--swing) ease;
+}
+[data-door="open"] .at-door-panel { transform:scaleX(.54) }
+[data-door="open"] .at-door-face { d:path("M178 87L289 79 289 286 178 261Z") }
+[data-door="open"] .at-door-inset { d:path("M184 93L283 86 283 278 184 256Z") }
+[data-door="open"] .at-door-base { d:path("M185 192L282 201 282 277 185 255Z") }
+[data-door="open"] .at-door-lip { d:path("M286 80L286 284") }
+.at-door-vent { transform-origin:178px 174px }
+[data-door="open"] .at-door-vent { transform:skewY(9deg) scaleY(1.08) }
 #stall-stage:not([data-door="locked"]) .at-lock,
 [data-visitor="known"] #visitor-default,
 [data-wipes="0"] .at-roll, [data-spares="0"] #at-spare,
@@ -228,18 +259,23 @@
 [data-wipes="2"] .at-sheet { transform:translateY(-6px) }
 [data-reversed="true"] .at-roll { transform:translateX(1106px) scaleX(-1) }
 [data-pressed="true"] .at-button { fill:#85574c; transform:translateY(2px) }
-[data-action="lock_door"] .at-lock { animation:at-click .45s ease-out; transform-origin:200px 160px }
+[data-action="lock_door"] .at-lock { animation:at-click .45s ease-out; transform-origin:271px 159px }
 [data-action="replace_toilet_paper"] .at-roll { animation:at-click .6s ease-out; transform-origin:550px 178px }
-[data-action="press_red_button"] .at-button { animation:at-click .4s ease-out; transform-origin:19px 31px }
+[data-action="press_red_button"] .at-button { animation:at-click .42s ease-out .18s; transform-origin:19px 31px }
+[data-state="seated"][data-action="press_red_button"] .at-arm { animation:at-seat-reach .85s ease-in-out }
+[data-state="standing"][data-action="press_red_button"] .at-arm { animation:at-stand-reach .8s ease-in-out .4s }
+[data-state="standing"][data-action="press_red_button"] .at-button { animation-delay:.58s }
+@keyframes at-seat-reach { 35%,55% { d:path("M6-88L25-83 46-89") } }
+@keyframes at-stand-reach { 35%,55% { d:path("M6-85L-11-80 -29-90") } }
 #stall-stage[data-exit="ejection"] .at-agent-exit { transform-origin:0 -54px; animation:at-eject .74s ease-in forwards }
-#stall-stage[data-state="standing"][data-action="lock_door"] .at-agent-position { transform:translate(233px,292px) }
-#stall-stage[data-state="standing"][data-action="replace_toilet_paper"] .at-agent-position { transform:translate(522px,281px) }
-#stall-stage[data-state="standing"][data-action="press_red_button"] .at-agent-position { transform:translate(318px,284px) }
+#stall-stage[data-state="standing"][data-action="lock_door"] .at-agent-position { transform:translate(251px,278px) }
+#stall-stage[data-state="standing"][data-action="replace_toilet_paper"] .at-agent-position { transform:translate(545px,281px) }
+#stall-stage[data-state="standing"][data-action="press_red_button"] .at-agent-position { transform:translate(540px,284px) }
 .at-spider,.at-splash,.at-toot,.at-disco,.at-blackout,.at-pa,.at-paper-flight,#at-confetti { display:none }
 [data-effects~="peek"] .at-visitor { animation:at-peek 3.4s ease-in-out }
-[data-effects~="rattle"] .at-handle { transform-origin:203px 181px; animation:at-rattle .18s ease-in-out 6 }
+[data-effects~="rattle"] .at-handle { transform-origin:274px 175px; animation:at-rattle .18s ease-in-out 6 }
 [data-effects~="rattle"] .at-knock,[data-effects~="squeaky_door"] .at-knock { animation:at-pop .38s ease 4 }
-[data-effects~="squeaky_door"] .at-door-panel { animation:at-creak 1.4s ease-in-out }
+[data-effects~="squeaky_door"] .at-door-panel { --swing:1.4s }
 [data-effects~="fake_spider"] .at-spider { display:inline; animation:at-drop 3.6s ease both }
 [data-effects~="splash"] .at-splash { display:inline; animation:at-burst .75s ease-out both }
 [data-effects~="whoopee_cushion"] .at-toot { display:inline; animation:at-burst 1.2s ease-out both }
@@ -257,7 +293,6 @@
 }
 @keyframes at-rattle { 50% { transform:rotate(28deg) } }
 @keyframes at-pop { 0%,100% { opacity:0 } 40%,65% { opacity:1 } }
-@keyframes at-creak { from { transform:scaleX(.45) } 70% { transform:scaleX(.86) } }
 @keyframes at-drop { 0%,100% { transform:translate(388px,-30px) } 25%,75% { transform:translate(388px,163px) } }
 @keyframes at-burst { from { transform:translateY(8px); opacity:0 } 32% { opacity:1 } to { transform:translateY(-25px); opacity:0 } }
 @keyframes at-stuck { 0%,50% { transform:translate(465px,288px) } 30% { transform:translate(455px,274px) } 75% { transform:translate(420px,248px) } }

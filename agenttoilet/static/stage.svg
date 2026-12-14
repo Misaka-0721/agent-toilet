@@ -14,7 +14,7 @@
       <ellipse cx="4" cy="2.4" rx="1.7" ry=".85" fill="#a5803a"/>
     </pattern>
     <clipPath id="at-floor-clip"><path d="M0 318l145-54h511l144 54v54H0z"/></clipPath>
-    <clipPath id="at-door-clip"><path d="M123 64l98 17v210l-98 22z"/></clipPath>
+    <clipPath id="at-door-clip"><rect x="178" y="87" width="112" height="176"/></clipPath>
   </defs>
   <!-- Back wall, glazed subway tiles, and the darker returns of the cutaway. -->
   <path fill="#eff1df" d="M0 0h800v372H0z"/>
@@ -53,49 +53,52 @@
       <path d="M36 26l8-6v26m-7 0h14"/>
     </g>
   </g>
-  <!-- The stall door is ajar. Its lip and hinges reveal the thickness of the panel. -->
-  <path d="M106 59l22-2v255l-22 8z" fill="#365f53" stroke="#294e44" stroke-width="2"/>
-  <path d="M113 62l7-1v249l-7 3z" fill="#80a18b"/>
-  <path d="M123 64l98 17v210l-98 22z" fill="#325449" stroke="#26473e" stroke-width="4"/>
-  <path d="M123 276l98-11v26l-98 22z" fill="#698575"/>
-  <g class="at-visitor" opacity="0">
-    <path d="M154 215q8-44 41-46l8 10q-25 18-22 40z" fill="#214d43"/>
-    <circle cx="198" cy="158" r="18" fill="#fffbea" stroke="#20493e" stroke-width="2.6"/>
-    <g id="visitor-default" fill="#234d42">
-      <rect x="187" y="151" width="22" height="14" rx="4"/>
-      <path d="M193 158h1m7 0h1" stroke="#fffbea" stroke-linecap="round" stroke-width="3"/>
-    </g>
-    <image id="visitor-logo" x="185" y="145" width="26" height="26"/>
+  <!-- The frame sits flush with the rear tiles. Only the leaf swings into the room. -->
+  <g stroke="#294e44" stroke-width="2" stroke-linejoin="round">
+    <path d="M170 264V79h128v185h-8V87H178v177z" fill="#678f7e"/>
+    <path d="M173 262V82h122" fill="none" stroke="#b9d1b6"/>
+    <path d="M178 87h112v176H178z" fill="#43665d"/>
+    <path d="M178 87h112v176l-9-14V96H178z" fill="#294d44" stroke="none"/>
+    <path d="M178 249h103l9 14H178" fill="#92a99a" stroke="none"/>
+    <path d="M178 263h112l5 5H173z" fill="#b6c4ae"/>
   </g>
-  <g class="at-door-panel">
-  <path d="M124 65l102 14v209l-103 24z" fill="#31574b" stroke="#294e44" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M123 64l98 17v210l-98 22z" fill="#9abca6" stroke="#294e44" stroke-width="2.5" stroke-linejoin="round"/>
   <g clip-path="url(#at-door-clip)">
-    <path d="M129 70l86 15v201l-86 19z" fill="#a9c6ad" stroke="#618771" stroke-width="1.2"/>
-    <path d="M123 204l98-5v92l-98 22z" fill="#95b49b"/>
-    <path d="M138 235l68-7v43l-68 12z" fill="url(#at-ribbing)" stroke="#587b63" stroke-width="2"/>
-    <path d="M138 235l68-7" fill="none" stroke="#d4ddbd" stroke-width="2"/>
-    <path d="M156 109l30 3v32l-30-2z" fill="#335e50"/>
-    <g fill="#ecf0d8">
-      <ellipse cx="166" cy="119" rx="2.5" ry="2.8"/>
-      <path d="M165 123l4 .5 1 8.5-2-.1-.4 5-2.1-.2-.3-5-1.8-.2z"/>
-      <path d="M176 119l5 .6-.3 14-5-.6z" opacity=".8"/>
+    <g class="at-visitor" opacity="0">
+      <path d="M210 249q7-60 51-80l8 10q-27 23-25 70z" fill="#214d43"/>
+      <circle cx="265" cy="158" r="18" fill="#fffbea" stroke="#20493e" stroke-width="2.6"/>
+      <g id="visitor-default" fill="#234d42">
+        <rect x="254" y="151" width="22" height="14" rx="4"/>
+        <path d="M260 158h1m7 0h1" stroke="#fffbea" stroke-linecap="round" stroke-width="3"/>
+      </g>
+      <image id="visitor-logo" x="252" y="145" width="26" height="26"/>
     </g>
   </g>
-  <g stroke="#294c40" stroke-width="1.4" stroke-linejoin="round">
-    <path d="M119 98l8 1v14l-8-1zm0 145l8-1v14l-8 2z" fill="#c1cbb1"/>
-    <g class="at-handle">
-    <path d="M200 176l9-.1v13l-9 1z" fill="#42634c"/>
-    <path d="M202 179l15-.4v3.8l-15 .6z" fill="#e7e7cf"/>
-  </g>
+  <g class="at-door-panel" stroke="#294e44" stroke-width="2" stroke-linejoin="round">
+    <path class="at-door-face" d="M178 87L289 87 289 261 178 261Z" fill="#9abca6"/>
+    <path class="at-door-inset" d="M184 93L283 93 283 255 184 255Z" fill="#a9c6ad" stroke="#698d78" stroke-width="1.3"/>
+    <path class="at-door-base" d="M185 192L282 192 282 254 185 254Z" fill="#95b49b" stroke="none"/>
+    <g class="at-door-vent">
+      <rect x="199" y="210" width="69" height="32" rx="1" fill="url(#at-ribbing)" stroke="#587b63"/>
+      <path d="M199 209h69" stroke="#d4ddbd"/>
     </g>
-    <g class="at-lock" stroke="#234d42" stroke-width="2.4">
-      <path d="M194 159v-5a6 6 0 1 1 12 0v5" fill="none"/>
-      <rect x="191" y="158" width="18" height="14" rx="2.5" fill="#f3bd57"/>
-      <path d="M200 163v4" stroke-linecap="round"/>
+    <g transform="translate(218 111)" stroke="none">
+      <rect width="31" height="33" rx="2" fill="#335e50"/>
+      <circle cx="15.5" cy="8" r="3" fill="#ecf0d8"/>
+      <path d="M10 13h11v8l-3 1v6h-5v-6l-3-1z" fill="#ecf0d8"/>
     </g>
+    <g class="at-handle" stroke-width="1.5">
+      <rect x="269" y="169" width="10" height="16" rx="2" fill="#42634c"/>
+      <rect x="254" y="172" width="22" height="5" rx="2" fill="#f2edd5"/>
+    </g>
+    <g class="at-lock" stroke-width="2.4">
+      <path d="M265 153v-5a6 6 0 1 1 12 0v5" fill="none"/>
+      <rect x="262" y="152" width="18" height="14" rx="2.5" fill="#f3bd57"/>
+      <path d="M271 157v4" stroke-linecap="round"/>
+    </g>
+    <path class="at-door-lip" d="M286 88L286 260" stroke="#476d5e" stroke-width="4"/>
   </g>
-  <path class="at-knock" d="M231 166l8-9m-6 19 13-1m-14 10 9 7" stroke="#234d42" stroke-width="3" stroke-linecap="round" opacity="0"/>
+  <path d="M175 112h6v14h-6zm0 110h6v14h-6z" fill="#c1cbb1" stroke="#294c40" stroke-width="1.5"/>
+  <path class="at-knock" d="M306 166l8-9m-6 19 13-1m-14 10 9 7" stroke="#234d42" stroke-width="3" stroke-linecap="round" opacity="0"/>
   <!-- A ceiling fixture and a few well-used but tidy wall fittings. -->
   <path d="M327 28h171l-8 10H319z" fill="#9eafa0" stroke="#607669" stroke-width="1.5"/>
   <path d="M330 29h161l-4 5H326z" fill="#faf7dd"/>
@@ -116,14 +119,13 @@
     <path d="M678 194l60-12 28 10-63 15z" fill="#f4f1dc" stroke="#4e6c5f" stroke-width="2"/>
     <path d="M678 194l25 13 63-15-7 15-51 13-20-8z" fill="#c6d2bc" stroke="#4e6c5f" stroke-width="2"/>
     <path d="M692 195l43-8 16 5-45 10z" fill="#a9beae"/>
-    <path class="at-running-tap" d="M721 179v13" display="none" fill="none" stroke="#578ba0" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 3"/>
     <path d="M734 187v-10q0-5-5-4l-8 2v4" fill="none" stroke="#46685b" stroke-width="4.5"/>
     <path d="M734 185v-8q0-3-4-2" fill="none" stroke="#d7dec8" stroke-width="1.5"/>
   </g>
   <!-- A junction box with the instructions scribbled out. -->
-  <g transform="translate(279 173)" stroke-linejoin="round">
-    <path d="M19-99V0" stroke="#628578" stroke-width="5"/>
-    <path d="M18-99V0" stroke="#adc7b6" stroke-width="2"/>
+  <g transform="translate(495 168) scale(.85)" stroke-linejoin="round">
+    <path d="M19-94V0" stroke="#628578" stroke-width="5"/>
+    <path d="M18-94V0" stroke="#adc7b6" stroke-width="2"/>
     <rect x="2" y="2" width="38" height="51" rx="4" fill="#718f7f"/>
     <rect width="38" height="51" rx="4" fill="#e5e1c8" stroke="#446659" stroke-width="2"/>
     <rect x="5" y="5" width="28" height="10" fill="#c0bfa6"/>
@@ -135,14 +137,16 @@
   </g>
   <!-- Dispenser and two spare rolls on the shelf. -->
   <g stroke="#456656" stroke-width="1.9" stroke-linejoin="round">
-    <path d="M535 167v24h33v-24" fill="#8eab97"/>
-    <rect x="537" y="173" width="30" height="10" rx="4" fill="#af8054"/>
-    <g class="at-roll">
-      <rect x="538" y="166" width="26" height="24" rx="7" fill="#fffbe6"/>
-      <ellipse cx="563" cy="178" rx="6" ry="12" fill="#e9e4d0"/>
-      <ellipse cx="563" cy="178" rx="2.2" ry="5" fill="#977556"/>
-      <path class="at-sheet" d="M538 178h20v28l-5-3-5 3-5-3-5 3z" fill="#fffae7" stroke="#739183" stroke-width="1.2"/>
-      <path class="at-sheet" d="M539 193h18" stroke="#b2baa4" stroke-width="1.3" stroke-dasharray="3 2"/>
+    <g transform="translate(24 0)">
+      <path d="M535 167v24h33v-24" fill="#8eab97"/>
+      <rect x="537" y="173" width="30" height="10" rx="4" fill="#af8054"/>
+      <g class="at-roll">
+        <rect x="538" y="166" width="26" height="24" rx="7" fill="#fffbe6"/>
+        <ellipse cx="563" cy="178" rx="6" ry="12" fill="#e9e4d0"/>
+        <ellipse cx="563" cy="178" rx="2.2" ry="5" fill="#977556"/>
+        <path class="at-sheet" d="M538 178h20v28l-5-3-5 3-5-3-5 3z" fill="#fffae7" stroke="#739183" stroke-width="1.2"/>
+        <path class="at-sheet" d="M539 193h18" stroke="#b2baa4" stroke-width="1.3" stroke-dasharray="3 2"/>
+      </g>
     </g>
     <g fill="#fffbe6">
       <g id="at-spare"><path d="M583 125v17c0 5 20 5 20 0v-17" /><ellipse cx="593" cy="125" rx="10" ry="4"/><ellipse cx="593" cy="125" rx="3" ry="1.5" fill="#b38b59" stroke="none"/></g>
@@ -177,8 +181,9 @@
         <g class="at-agent-posture" fill="#204a40" stroke-linecap="round" stroke-linejoin="round">
           <g class="at-stand">
             <path d="M-5-58l-3 50-6 1m16-51 6 50h7" fill="none" stroke="#284d40" stroke-width="9"/>
+            <path class="at-far-arm" d="M6-85L13-69 21-60" opacity="0" fill="none" stroke="#597c6a" stroke-width="7"/>
             <path d="M-9-89q7-6 16-2l5 32q-7 8-19 3z" fill="#2a5146"/>
-            <path d="M6-85l7 16 8 9" fill="none" stroke="#2a5146" stroke-width="7"/>
+            <path class="at-arm" d="M6-85L13-69 21-60" fill="none" stroke="#2a5146" stroke-width="7"/>
             <g class="at-pants" fill="#ce8e49">
               <path d="M-8-60q8 2 18-1l1 17-8 .6-2-9-1 9-9-.4z"/>
               <path d="M-7-58h16" stroke="#94633b" stroke-width="2"/>
@@ -188,7 +193,7 @@
             <path d="M-7-64l24 3 1 49 9 1" fill="none" stroke="#69816b" stroke-width="8"/>
             <path d="M-3-61l30 3 3 48h11" fill="none" stroke="#244c40" stroke-width="10"/>
             <path d="M-5-96q7-3 14 1l-6 26 4 7q-8 6-19 1z" fill="#2a5146"/>
-            <path d="M6-88l6 14 15 4" fill="none" stroke="#2a5146" stroke-width="7"/>
+            <path class="at-arm" d="M6-88L12-74 27-70" fill="none" stroke="#2a5146" stroke-width="7"/>
             <g class="at-pants" fill="#ce8e49"><path d="M-11-66l17-1 17 3-1 11-25-3q-8-1-8-10z"/><path d="M-8-65l11 .4" stroke="#94633b" stroke-width="2"/></g>
           </g>
           <g class="at-ankle-cuffs" fill="#d09a57"><path d="M-12-13l9 1v6l-10 1zm17 2l10-1 1 6-11 1z"/></g>
@@ -201,6 +206,22 @@
         </g>
         <path class="at-wipe" d="M16-66h12v14l-3-2-3 2-3-2-3 2z" fill="#fcf5dc" stroke="#6d806c" stroke-width="1.5"/>
       </g>
+    </g>
+  </g>
+  <!-- Water and suds sit in front of both hands, directly below the spout. -->
+  <g class="at-wash" opacity="0" stroke-linecap="round">
+    <path d="M721 181v11" stroke="#509abe" stroke-width="4"/>
+    <path class="at-running-tap" d="M721 181v11" stroke="#e3faff" stroke-width="2" stroke-dasharray="3 3"/>
+    <g class="at-suds" fill="#f2feff" stroke="#639bae" stroke-width="1.2">
+      <circle cx="716" cy="190" r="3"/>
+      <circle cx="723" cy="191" r="3.5"/>
+      <circle cx="719" cy="193" r="4"/>
+      <circle cx="714" cy="194" r="2.2"/>
+    </g>
+    <g class="at-bubbles" fill="#e8fcff" stroke="#5c9dad" stroke-width="1.4">
+      <circle cx="710" cy="188" r="2.7"/>
+      <circle cx="730" cy="191" r="2"/>
+      <circle cx="714" cy="183" r="1.7"/>
     </g>
   </g>
   <!-- Short-lived effects are separate from the occupant's pose and the door. -->
@@ -223,7 +244,7 @@
     <path d="M543 99q-5 6 0 12m-9-17q-10 11 0 22m100-17q5 6 0 12m9-17q10 11 0 22"/>
   </g>
   <path class="at-splash" d="M453 220q-8-21-26-16m64 10q10-24 26-19m-15 27q14-14 23-6" fill="none" stroke="#569fbd" stroke-width="5" stroke-linecap="round"/>
-  <path class="at-paper-flight" d="M554 182q20-51 62-1t53-6q10-24-14-28t-33 72q-9 66-63 39" stroke="#fffbea" stroke-width="15" fill="none" pathLength="1"/>
+  <path class="at-paper-flight" d="M578 182q20-51 62-1t53-6q10-24-14-28t-33 72q-9 66-63 39" stroke="#fffbea" stroke-width="15" fill="none" pathLength="1"/>
   <g class="at-toot" fill="#fff2ba" stroke="#405547" stroke-width="2.5">
     <path d="M430 222l-35 5 10-12-29-2 12-9-10-14 33 5-5-14z"/>
   </g>

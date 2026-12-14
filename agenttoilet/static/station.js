@@ -170,7 +170,13 @@ function render() {
     lastEvent = event?.id ?? null;
     const enacted = event && (event.level === "ok" ||
       ["dressed_unwiped", "soiled_pants", "splash", "stood_busy", "standing_attempt"].includes(event.code));
-    stage.dataset.action = enacted ? event.action : "";
+    const action = enacted ? event.action : "";
+    if (action === "wash_hands" && stage.dataset.action === action) {
+      // Restart the scrub on a second wash without replaying it on every snapshot.
+      stage.dataset.action = "";
+      stage.getBoundingClientRect();
+    }
+    stage.dataset.action = action;
   }
   const mode = s ? (s.occupied ? "occupied" : "vacant") : "offline";
   el("occupancy").dataset.mode = mode;
