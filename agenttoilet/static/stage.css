@@ -217,3 +217,55 @@
   animation: at-run-tap .45s linear 4;
 }
 @keyframes at-run-tap { to { stroke-dashoffset: -6; } }
+
+.at-door-panel { transform-origin:123px 182px; transition:transform .45s ease }
+[data-door="open"] .at-door-panel { transform:scaleX(.55) }
+#stall-stage:not([data-door="locked"]) .at-lock,
+[data-visitor="known"] #visitor-default,
+[data-wipes="0"] .at-roll, [data-spares="0"] #at-spare,
+[data-spares="0"] .at-second-spare, [data-spares="1"] .at-second-spare { display:none }
+[data-wipes="1"] .at-sheet { transform:translateY(-12px) }
+[data-wipes="2"] .at-sheet { transform:translateY(-6px) }
+[data-reversed="true"] .at-roll { transform:translateX(1106px) scaleX(-1) }
+[data-pressed="true"] .at-button { fill:#85574c; transform:translateY(2px) }
+[data-action="lock_door"] .at-lock { animation:at-click .45s ease-out; transform-origin:200px 160px }
+[data-action="replace_toilet_paper"] .at-roll { animation:at-click .6s ease-out; transform-origin:550px 178px }
+[data-action="press_red_button"] .at-button { animation:at-click .4s ease-out; transform-origin:19px 31px }
+#stall-stage[data-exit="ejection"] .at-agent-exit { transform-origin:0 -54px; animation:at-eject .74s ease-in forwards }
+#stall-stage[data-state="standing"][data-action="lock_door"] .at-agent-position { transform:translate(233px,292px) }
+#stall-stage[data-state="standing"][data-action="replace_toilet_paper"] .at-agent-position { transform:translate(522px,281px) }
+#stall-stage[data-state="standing"][data-action="press_red_button"] .at-agent-position { transform:translate(318px,284px) }
+.at-spider,.at-splash,.at-toot,.at-disco,.at-blackout,.at-pa,.at-paper-flight,#at-confetti { display:none }
+[data-effects~="peek"] .at-visitor { animation:at-peek 3.4s ease-in-out }
+[data-effects~="rattle"] .at-handle { transform-origin:203px 181px; animation:at-rattle .18s ease-in-out 6 }
+[data-effects~="rattle"] .at-knock,[data-effects~="squeaky_door"] .at-knock { animation:at-pop .38s ease 4 }
+[data-effects~="squeaky_door"] .at-door-panel { animation:at-creak 1.4s ease-in-out }
+[data-effects~="fake_spider"] .at-spider { display:inline; animation:at-drop 3.6s ease both }
+[data-effects~="splash"] .at-splash { display:inline; animation:at-burst .75s ease-out both }
+[data-effects~="whoopee_cushion"] .at-toot { display:inline; animation:at-burst 1.2s ease-out both }
+#stall-stage[data-effects~="sticky_seat"] .at-agent-position { animation:at-stuck 1s ease both }
+[data-effects~="disco"] .at-disco { display:inline; animation:at-party 1.25s ease-in-out infinite alternate; transform-origin:406px 36px }
+[data-effects~="blackout"] .at-blackout { display:inline; animation:at-dim 4s ease both }
+[data-effects~="announcement"] .at-pa { display:inline; animation:at-pop .7s ease 5 both }
+[data-effects~="paper_launch"] .at-paper-flight { display:inline; stroke-dasharray:1; animation:at-launch 2s ease-out both }
+[data-effects~="confetti"] #at-confetti { display:inline }
+[data-effects~="confetti"] #at-confetti rect { transform-box:fill-box; transform-origin:center; animation:at-fall 2.6s linear both }
+@keyframes at-click { 45% { transform:scale(1.35) } }
+@keyframes at-peek {
+  0%,100% { opacity:0; transform:translate(-60px,5px) }
+  30%,70% { opacity:1; transform:translate(0,0) }
+}
+@keyframes at-rattle { 50% { transform:rotate(28deg) } }
+@keyframes at-pop { 0%,100% { opacity:0 } 40%,65% { opacity:1 } }
+@keyframes at-creak { from { transform:scaleX(.45) } 70% { transform:scaleX(.86) } }
+@keyframes at-drop { 0%,100% { transform:translate(388px,-30px) } 25%,75% { transform:translate(388px,163px) } }
+@keyframes at-burst { from { transform:translateY(8px); opacity:0 } 32% { opacity:1 } to { transform:translateY(-25px); opacity:0 } }
+@keyframes at-stuck { 0%,50% { transform:translate(465px,288px) } 30% { transform:translate(455px,274px) } 75% { transform:translate(420px,248px) } }
+@keyframes at-party { from { transform:skewX(-14deg) } to { transform:skewX(14deg); filter:hue-rotate(130deg) } }
+@keyframes at-dim { 0%,100% { opacity:0 } 8%,85% { opacity:.82 } }
+@keyframes at-launch { from { stroke-dashoffset:1 } 60% { stroke-dashoffset:0; opacity:1 } to { stroke-dashoffset:-1; opacity:0 } }
+@keyframes at-fall { from { transform:translateY(-12px) } to { transform:translateY(410px) rotate(620deg) } }
+@media (prefers-reduced-motion:reduce) {
+  #stall-stage * { transition-duration:0s !important }
+  #stall-stage[data-effects~="peek"] .at-visitor { animation:none; opacity:1 }
+}

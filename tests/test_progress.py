@@ -51,3 +51,20 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reply["code"], "visit_ended")
         rows = self.room.summary["history"][-2:]
         self.assertEqual([row["code"] for row in rows], ["visit_ended", "visit_timeout"])
+
+    async def test_long_watch_delivers_one_door_notice_without_renewal(self):
+        self.room.visit.pause_at = None
+        self.room.visit.duration = 36
+        visitor = Session()
+
+        async def peek(progress, total, message):
+            if self.now == 15:
+                self.room.act(visitor, "check_toilet", "anthropic")
+
+        self.ctx.report_progress.side_effect = peek
+        reply = await server.get_progress(self.ctx, self.token, watch_seconds=30)
+        self.assertEqual((reply["idle_remaining"], reply["visit_remaining"]), (15, 1))
+        self.assertEqual(reply["door"], "open")
+        self.assertEqual(reply["door_notice"]["kind"], "peek")
+        self.assertFalse(self.room.view()["effects"])
+        self.assertNotIn("door_notice", self.room.act(self.session, "check_toilet"))

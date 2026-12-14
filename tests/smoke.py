@@ -66,7 +66,7 @@ async def main():
                     tool["name"]: tool["inputSchema"] for tool in catalog
                 }
                 names = {tool.name for tool in tools}
-                assert "wash_hands" in names and len(names) == 16
+                assert {"lock_door", "replace_toilet_paper", "press_red_button"} <= names and len(names) == 19
                 outside_tools = {"check_toilet", "think", "read_graffiti"}
                 for tool in tools:
                     schema = tool.inputSchema
@@ -93,6 +93,11 @@ async def main():
                 assert entries[winner]["visit_remaining"] == 150
                 token = entries[winner]["visit_token"]
                 assert "visit_token" not in entries[1 - winner]
+                peek = await call(observer, "check_toilet", provider="Claude")
+                assert peek["door"] == "open" and "visit_token" not in peek
+                locked = await call(owner, "lock_door", visit_token=token)
+                assert locked["door"] == "locked" and locked["door_notice"]["provider"] == "anthropic"
+                assert (await call(observer, "replace_toilet_paper", visit_token=token))["wipes_left"] == 3
                 for bad_args in ({}, {"visit_token": ""}, {"visit_token": None}):
                     assert (await owner.call_tool("sit_down", bad_args)).isError
                 assert (await http.get("/api/state")).json()["agent"]["posture"] == "standing"
@@ -105,7 +110,7 @@ async def main():
                 assert (await call(owner, "sit_down", visit_token=token))["accepted"]
                 started = await call(owner, "shit", visit_token=token)
                 assert started["accepted"]
-                assert all(hint in started["message"] for hint in ("think", "write_graffiti", "watch_seconds=8"))
+                assert all(hint in started["message"] for hint in ("think", "write_graffiti", "watch_seconds=30"))
                 start = monotonic()
                 notifications = []
 
@@ -130,7 +135,7 @@ async def main():
                 glances = []
                 watched_codes = [watched.structuredContent["code"]]
                 while monotonic() - start < 50:
-                    reply = await call(owner, "get_progress", visit_token=token, watch_seconds=6)
+                    reply = await call(owner, "get_progress", visit_token=token, watch_seconds=30)
                     watched_codes.append(reply["code"])
                     if "graffiti_glance" in reply:
                         glances.append(reply["graffiti_glance"])
@@ -145,8 +150,9 @@ async def main():
                 assert before_flush["bowl_progress"] == 100
                 assert sum(row["action"] == "glance" for row in before_flush["history"]) == 1
                 async with client(base + "/mcp") as reconnected:
-                    for action in ("wipe", "stand_up", "pull_up_pants", "flush", "wash_hands", "leave_toilet"):
+                    for action in ("wipe", "stand_up", "pull_up_pants", "flush", "wash_hands"):
                         assert (await call(reconnected, action, visit_token=token))["accepted"]
+                    assert (await call(reconnected, "leave_toilet", visit_token=token, prank="squeaky_door"))["accepted"]
                     assert (await call(reconnected, "flush", visit_token=token))["code"] == "invalid_visit_token"
                 status = (await http.get("/api/state")).json()
                 assert status["departure"]["agent"]["hands_washed"]
@@ -162,6 +168,14 @@ async def main():
                             break
                     else:
                         raise AssertionError("No departure on the live feed")
+                assert status["door"] == "open" and status["wipes_left"] == 2
+                next_entry = await call(observer, "enter_toilet")
+                assert next_entry["prank"]["kind"] == "squeaky_door"
+                next_token = next_entry["visit_token"]
+                button = await call(observer, "press_red_button", visit_token=next_token)
+                assert button["accepted"]
+                if button["occupied"]:
+                    assert (await call(observer, "leave_toilet", visit_token=next_token))["accepted"]
                 print(f"Verified {len(names)} tools, visit token handoff and privacy, live events, "
                       f"concurrent thought, progress notifications and clean departure in {monotonic()-start:.1f}s.")
     finally:

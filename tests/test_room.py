@@ -82,7 +82,10 @@ class RoomTests(unittest.TestCase):
         self.assertTrue(reply["accepted"])
         self.assertEqual(reply["level"], "major")
         self.assertTrue(reply["agent"]["soiled"])
-        self.assertFalse(self.call("stand_up")["accepted"])
+        stood = self.call("stand_up")
+        self.assertTrue(stood["accepted"])
+        self.assertEqual(stood["level"], "major")
+        self.assertEqual(stood["agent"]["posture"], "standing")
 
     def test_bystander_cannot_claim_or_extend_lease(self):
         self.call("check_toilet", self.b)
@@ -160,7 +163,7 @@ class RoomTests(unittest.TestCase):
         self.finish()
         self.assertEqual(self.call("get_progress")["code"], "complete")
         self.assertEqual(self.room.view()["bowl_progress"], 100)
-        for action in ("wipe", "flush", "stand_up", "pull_up_pants", "wash_hands"):
+        for action in ("wipe", "stand_up", "flush", "pull_up_pants", "wash_hands"):
             self.assertTrue(self.call(action)["accepted"])
         summary = self.call("leave_toilet")["departure"]
         self.assertFalse(summary["unflushed"])

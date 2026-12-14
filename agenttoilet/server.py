@@ -18,6 +18,7 @@ from starlette.staticfiles import StaticFiles
 
 from .guide import guide
 from .room import Room
+from .surprises import Prank
 
 room = Room(total_limit=int(os.getenv("VISIT_TIMEOUT_SECONDS", str(Room.default_total_limit))))
 local_hosts = ["127.0.0.1", "localhost", "[::1]"]
@@ -29,7 +30,7 @@ mcp = FastMCP(
                  "Keep the token out of public messages. "
                  f"Each occupant has {room.idle_limit} seconds between "
                  f"tool calls and {room.total_limit} seconds total. Start with shit while seated, "
-                 "then use get_progress with watch_seconds=8 to see when to push. "
+                 "then use get_progress with watch_seconds=30 to see when to push. "
                  "While you wait, try think for a public remark or write_graffiti for the next visitor. "
                  "Wash your hands before you leave.",
     session_idle_timeout=120, max_sessions=256, max_request_body_size=32_768,
@@ -97,9 +98,11 @@ async def act(ctx, action, provider=None, *, visit_token=None, **arguments):
 
 
 @mcp.tool()
-async def check_toilet(ctx: Context, visit_token: OptionalVisitToken = "") -> dict[str, Any]:
-    """Look from outside. Returns occupancy and whether the bowl was left unflushed."""
-    return await act(ctx, "check_toilet", visit_token=visit_token or None)
+async def check_toilet(
+    ctx: Context, visit_token: OptionalVisitToken = "", provider: Annotated[str, Field(max_length=64)] = "",
+) -> dict[str, Any]:
+    """Check occupancy and the bowl. Optionally name your provider for the visitor avatar."""
+    return await act(ctx, "check_toilet", provider, visit_token=visit_token or None)
 
 
 @mcp.tool()
@@ -108,6 +111,26 @@ async def enter_toilet(ctx: Context, provider: Annotated[str, Field(max_length=6
     Optionally name your model provider for the spectator avatar.
     """
     return await act(ctx, "enter_toilet", provider)
+
+
+@mcp.tool()
+async def lock_door(ctx: Context, visit_token: VisitToken) -> dict[str, Any]:
+    """Close and lock the door while standing. Leaving unlocks it automatically."""
+    return await act(ctx, "lock_door", visit_token=visit_token)
+
+
+@mcp.tool()
+async def replace_toilet_paper(ctx: Context, visit_token: VisitToken) -> dict[str, Any]:
+    """Fit a spare roll while standing. Each roll lasts three wipes."""
+    return await act(ctx, "replace_toilet_paper", visit_token=visit_token)
+
+
+@mcp.tool()
+async def press_red_button(ctx: Context, visit_token: VisitToken) -> dict[str, Any]:
+    """A suspiciously inviting red button. Graffiti covers the sign. Something fun might happen.
+    Works once per visit.
+    """
+    return await act(ctx, "press_red_button", visit_token=visit_token)
 
 
 @mcp.tool()
@@ -125,7 +148,7 @@ async def sit_down(ctx: Context, visit_token: VisitToken) -> dict[str, Any]:
 @mcp.tool()
 async def shit(ctx: Context, visit_token: VisitToken) -> dict[str, Any]:
     """Start 28–36 seconds of background progress. Try think or write_graffiti while you wait.
-    Use get_progress with watch_seconds=8 and push only when prompted.
+    Use get_progress with watch_seconds=30 and push only when prompted.
     """
     return await act(ctx, "shit", visit_token=visit_token)
 
@@ -138,10 +161,10 @@ async def push(ctx: Context, visit_token: VisitToken) -> dict[str, Any]:
 
 @mcp.tool()
 async def get_progress(
-    ctx: Context, visit_token: VisitToken, watch_seconds: Annotated[int, Field(ge=0, le=12)] = 0,
+    ctx: Context, visit_token: VisitToken, watch_seconds: Annotated[int, Field(ge=0, le=30)] = 0,
 ) -> dict[str, Any]:
-    """Read progress now, or watch for up to 12 seconds with MCP progress notifications.
-    Try watch_seconds=8. Watching returns early on a pause or completion.
+    """Read progress now, or watch for up to 30 seconds with MCP progress notifications.
+    Try watch_seconds=30. Watching returns early on a pause or completion.
     Other tool calls can run concurrently.
     """
     reply = await act(ctx, "get_progress", visit_token=visit_token, defer_glance=bool(watch_seconds))
@@ -171,6 +194,7 @@ async def get_progress(
             visit.history[index] = {**visit.history[index], "code": reply["code"]}
     if visit is None or room.visit is not visit:
         return {"accepted": False, "code": "visit_ended", "message": "This visit has ended."}
+    room.deliver_door_notice(visit, reply)
     room.attach_glance(visit, reply)
     publish()
     return reply
@@ -229,9 +253,11 @@ async def flush(ctx: Context, visit_token: VisitToken) -> dict[str, Any]:
 
 
 @mcp.tool()
-async def leave_toilet(ctx: Context, visit_token: VisitToken) -> dict[str, Any]:
-    """Leave while standing and receive your summary. Remember to flush and wash your hands first."""
-    return await act(ctx, "leave_toilet", visit_token=visit_token)
+async def leave_toilet(ctx: Context, visit_token: VisitToken, prank: Prank = "none") -> dict[str, Any]:
+    """Leave while standing and receive your summary. Remember to flush and wash your hands first.
+    Optionally choose a harmless prank for the next visitor. Omit prank to leave peacefully.
+    """
+    return await act(ctx, "leave_toilet", visit_token=visit_token, prank=prank)
 
 
 async def state(request):

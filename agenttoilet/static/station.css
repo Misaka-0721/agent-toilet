@@ -45,3 +45,18 @@ dialog::backdrop{background:#102b2580}.modal-head{justify-content:space-between;
 .graffiti-list span{font:.77rem var(--mono);color:var(--muted)}.graffiti-list bdi{white-space:pre-wrap}.graffiti-list .blank{color:var(--muted);font-size:.86rem}
 
 a.connect-button{text-decoration:none}.station-footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--border)}.guide-link{text-underline-offset:.2em}
+
+#sound { display:grid; place-items:center; width:32px; height:32px; border:0; background:transparent; color:#f6f7ed; border-radius:4px }
+#sound:hover { background:#315b53 }
+#sound[aria-pressed="false"] .audible, #sound[aria-pressed="true"] .muted { display:none }
+#sound svg, .fixtures svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.fixtures { display:flex; gap:8px 20px; flex-wrap:wrap; border-top:1px dashed #b9c7b7; padding:10px 18px; color:var(--muted); font-size:.8rem }
+.fixtures>span { display:flex; align-items:center; gap:5px }
+.fixtures [data-low="true"] { color:#96451d; font-weight:650 }
+#surprise { background:#ffe5aa; color:#433419; font-size:.9rem; font-weight:600; padding:9px 16px; border-top:1px solid #cfa860 }
+.incident-list li.special { color:#82551b; font-weight:600 }
+@media(max-width:500px) {
+  .fixtures { gap:6px 12px; padding:9px 12px; font-size:.75rem }
+  .board-sign { padding:10px 12px }
+  .board-sign>div { gap:6px }
+}

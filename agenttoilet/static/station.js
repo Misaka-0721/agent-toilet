@@ -1,3 +1,4 @@
+import { renderEffects } from "./effects.js";
 import { strings } from "./strings.js";
 
 const el = (id) => document.getElementById(id);
@@ -47,7 +48,6 @@ function incidentKey({ code, action }) {
     case "pants_unchanged": return action === "take_off_pants" ? "pants_unchanged_down" : "pants_unchanged_up";
     case "posture_unchanged": return action === "sit_down" ? "already_seated" : "already_standing";
     case "standing_attempt": return action === "push" ? "standing_push" : "standing_shit";
-    case "still_busy": return action === "flush" ? "flush_busy" : "stand_busy";
     default: return code;
   }
 }
@@ -67,7 +67,11 @@ function renderOperations(list, rows) {
         if (row.code === "needs_push") key = "op_progress_paused";
         if (row.code === "complete") key = "op_progress_complete";
       }
-      label.textContent = t(key);
+      if (row.action === "effect" || row.action === "press_red_button") {
+        key = "fx_" + row.code;
+        item.classList.add("special");
+      }
+      label.textContent = t(key).replace("{provider}", providerLabel(row.provider));
       const time = document.createElement("time");
       time.textContent = clock(row.seconds);
       item.append(label, time);
@@ -113,6 +117,7 @@ function renderGraffiti(slots) {
 
 function renderReceipt(departure) {
   write("receipt-reason", t(departure.reason));
+  el("receipt-prank").hidden = !departure.prank_left;
   write("receipt-provider", providerLabel(departure.agent.provider));
   write("receipt-time", clock(departure.seconds));
   write("receipt-bowl", t(departure.unflushed ? "unflushed" : "clean"));
@@ -137,6 +142,19 @@ function render() {
   const pose = figure?.posture || (outside ? "outside" : "vacant");
   const known = Object.hasOwn(providers, provider);
   stage.dataset.state = pose;
+  stage.dataset.door = s?.door || "open";
+  stage.dataset.wipes = s?.wipes_left ?? 0;
+  stage.dataset.spares = s?.spare_rolls ?? 0;
+  stage.dataset.reversed = Boolean(s?.reversed_roll);
+  stage.dataset.pressed = Boolean(s?.button_pressed);
+  renderEffects(stage, s?.effects || [], providers, t, providerLabel);
+  el("fixtures").hidden = !s;
+  if (s) {
+    write("door", t("door_" + s.door));
+    write("paper", t("paper") + " " + s.wipes_left + "/3");
+    el("paper").dataset.low = s.wipes_left <= 1;
+    write("spares", t("spares") + " " + s.spare_rolls);
+  }
   stage.dataset.hasThought = String(Boolean(s?.thought));
   stage.style.setProperty("--poop-scale", String(0.35 + 0.65 * (s?.bowl_progress ?? 0) / 100));
   stage.dataset.unflushed = String(Boolean(s?.unflushed));
@@ -151,7 +169,7 @@ function render() {
   if ((event?.id ?? null) !== lastEvent) {
     lastEvent = event?.id ?? null;
     const enacted = event && (event.level === "ok" ||
-      ["dressed_unwiped", "soiled_pants"].includes(event.code));
+      ["dressed_unwiped", "soiled_pants", "splash", "stood_busy", "standing_attempt"].includes(event.code));
     stage.dataset.action = enacted ? event.action : "";
   }
   const mode = s ? (s.occupied ? "occupied" : "vacant") : "offline";
