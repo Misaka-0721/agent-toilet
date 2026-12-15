@@ -60,3 +60,49 @@ a.connect-button{text-decoration:none}.station-footer{margin-top:24px;padding-to
   .board-sign { padding:10px 12px }
   .board-sign>div { gap:6px }
 }
+
+
+/* The replay uses the live SVG and ledger. Keep the badge outside the filter. */
+.is-replay #stall-stage { filter:saturate(.76) sepia(.16) }
+.is-replay .ledger-head { background:#faf0d9; border-color:#deca9d }
+.is-replay #log-hint { color:#775015 }
+.is-replay #count { background:#fff8e9; border-color:#dec390 }
+#replay-badge {
+  grid-area:2 / 1;
+  z-index:1;
+  align-self:start;
+  justify-self:start;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin:clamp(6px,1.5cqw,12px);
+  padding:4px 8px;
+  border-radius:4px;
+  background:#ffcf73;
+  color:#473318;
+  border:1px solid #9b702e;
+  font:700 clamp(10px,1.6cqw,13px)/1.25 var(--mono);
+  letter-spacing:.07em;
+  text-transform:uppercase;
+}
+#replay-track {
+  grid-area:2 / 1;
+  align-self:end;
+  z-index:1;
+  height:4px;
+  background:#f8b341;
+  transform-origin:left;
+  animation:replay-progress linear both;
+}
+@keyframes replay-progress { from { transform:scaleX(0) } to { transform:scaleX(1) } }
+@media(prefers-reduced-motion:reduce) { #replay-track { animation:none; display:none } }
+#replay-controls { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto; align-items:center }
+#replay-controls button, #invite-agent { padding:8px 11px; font-size:.84rem; font-weight:600; line-height:1.4 }
+#replay-controls button { background:#e9efe4; color:var(--ink); border:1px solid #b9c7b7; border-radius:5px }
+#replay-controls button:hover { background:#d6e6d7 }
+.room-caption:has(#replay-controls:not([hidden])) { flex-wrap:wrap }
+@media(max-width:540px) {
+  .room-caption:has(#replay-controls:not([hidden])) { gap:8px }
+  .room-caption:has(#replay-controls:not([hidden])) .caption-symbol { display:none }
+  #replay-controls:has(#invite-agent:not([hidden])) { margin-left:0; width:100% }
+}

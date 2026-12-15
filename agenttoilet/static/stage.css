@@ -47,8 +47,10 @@
 }
 
 #stall-stage[data-state="outside"] + #stage-thought {
-  --tail: calc(9.4cqw - var(--gutter));
-  justify-self: start;
+  /* Keep the pointer above the open doorway, even for a one-word thought. */
+  --shift: min(17.125cqw, 50cqw - 50% - var(--gutter));
+  transform: translateX(calc(-1 * var(--shift)));
+  --tail: calc(50% - 17.125cqw + var(--shift) - .38em);
 }
 
 .stage-wrap #stage-thought::after {
@@ -76,8 +78,15 @@
 
 #stall-stage .at-agent-position {
   opacity: 0;
-  transform: translate(75px, 300px);
+  /* The open leaf ends at x=238 and the right jamb starts at x=290. */
+  --doorway: translate(263px, 253px) scale(.92);
+  transform: var(--doorway);
   transition: transform 520ms cubic-bezier(.22,.72,.3,1), opacity 160ms ease;
+}
+
+/* The exit animation has already faded the figure out. */
+#stall-stage[data-state="vacant"] .at-agent-position {
+  transition: none;
 }
 
 #stall-stage[data-state="outside"] .at-agent-position {
@@ -162,6 +171,12 @@
   animation: at-swirl 390ms ease-out 2;
 }
 
+/* Return to the same threshold from any pose, including the sink. */
+#stall-stage[data-exit]:not([data-exit=""]) .at-agent-position {
+  transform: var(--doorway);
+  transition: transform 680ms ease-in-out;
+}
+
 #stall-stage[data-exit="left"] .at-agent-exit {
   animation: at-leave 740ms ease-in forwards;
 }
@@ -188,15 +203,15 @@
   100% { opacity: 0; transform: scaleX(1.2); }
 }
 @keyframes at-leave {
-  20% { transform: translate(-28px,-4px); }
+  20% { transform: translateY(-4px); }
   65% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-370px,12px); }
+  100% { opacity: 0; transform: translateY(-3px); }
 }
 @keyframes at-eject {
   0% { transform: translate(0,0); }
   12% { transform: translate(6px,4px) scale(.98,.94); }
-  55% { opacity: 1; transform: translate(-145px,-64px) rotate(-15deg); }
-  100% { opacity: 0; transform: translate(-400px,-16px) rotate(-23deg); }
+  55% { opacity: 1; transform: translateY(-48px) rotate(-15deg); }
+  100% { opacity: 0; transform: translateY(-10px) rotate(-23deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

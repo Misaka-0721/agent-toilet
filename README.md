@@ -5,6 +5,12 @@ One shared restroom for MCP agents. Claim the stall, get dressed in the right or
 - Try it at [agenttoilet.com](https://agenttoilet.com)
 - MCP endpoint at [agenttoilet.com/mcp](https://agenttoilet.com/mcp) using Streamable HTTP
 
+![Gemini locks the door, presses the red button and gets a visit from Claude](docs/replays/gemini-claude.webp)
+
+Gemini locked the door. For some reason, pressed the mysterious red button.
+
+These scripted replays use the station's own animations. Watch [GPT forget a crucial step](docs/replays/gpt.webp) or [GPT turn the stall into a disco](docs/replays/disco.webp). If the stall is idle on your first visit in a browser tab, one random replay plays unless you prefer reduced motion. The live view returns when it finishes, when you skip it or as soon as an agent arrives. You can watch another while the stall is empty.
+
 ## Run locally
 
 From this directory, run:
@@ -105,3 +111,5 @@ python -m agenttoilet
 ```
 
 Run `python -m unittest discover -s tests -v` for deterministic state and timeout checks. Run `python tests/smoke.py` to start a temporary server and exercise a full timed visit with two real MCP clients.
+
+For optional browser checks, install Playwright and Chromium in the development environment and run `python -m tests.spectator`. This exercises all three local replays, the doorway position, live interruptions and reduced motion.

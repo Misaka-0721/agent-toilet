@@ -1,5 +1,6 @@
 import { renderEffects } from "./effects.js";
-import { strings } from "./strings.js";
+import { strings } from "./strings.js?v=replays3";
+import { replays, replayFrame } from "./replays.js";
 
 const el = (id) => document.getElementById(id);
 const language = el("language");
@@ -131,8 +132,64 @@ const actionCaptions = {
   take_off_pants: "undressed", pull_up_pants: "dressed", thinking: "thinking",
 };
 
+// Keep the live snapshot separate so a visitor can interrupt even between cues.
+let replay = null;
+let nextReplay = Math.floor(Math.random() * replays.length);
+let watchedReplay = false;
+
+function isIdle(s) {
+  return s && !s.occupied && !s.agent && !s.event && !s.thought && !exitPose;
+}
+
+function shouldPreview() {
+  // Decide only on the first successful connection, including when already busy.
+  try {
+    if (sessionStorage.getItem("stall-preview")) return false;
+    sessionStorage.setItem("stall-preview", "seen");
+  } catch {
+    // Storage may be disabled. The first-snapshot check still prevents a loop.
+  }
+  return isIdle(snapshot) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function clearReplay() {
+  clearTimeout(replay.timer);
+  replay = null;
+}
+
+function tickReplay() {
+  const { clip, started } = replay;
+  const elapsed = performance.now() - started;
+  if (elapsed >= clip.duration) {
+    clearReplay();
+  } else {
+    replay.frame = replayFrame(clip, elapsed);
+    const next = clip.cues.find(([at]) => at > elapsed);
+    replay.timer = setTimeout(tickReplay, (next?.[0] ?? clip.duration) - elapsed);
+  }
+  render();
+}
+
+function startReplay() {
+  if (replay || !isIdle(snapshot)) return;
+  const clip = replays[nextReplay];
+  nextReplay = (nextReplay + 1) % replays.length;
+  watchedReplay = true;
+  replay = { clip, started: performance.now() };
+  el("replay-track").style.animationDuration = clip.duration + "ms";
+  tickReplay();
+}
+
+el("watch-replay").addEventListener("click", startReplay);
+el("end-replay").addEventListener("click", () => {
+  clearReplay();
+  render();
+  el("watch-replay").focus();
+});
+
 function render() {
-  const s = snapshot;
+  const playing = Boolean(replay);
+  const s = replay?.frame ?? snapshot;
   const event = s?.event;
   const agent = s?.agent;
   const outside = !agent && event && ["vacant", "outside", "thinking", "read_graffiti", "thought_requested"].includes(event.code);
@@ -148,7 +205,6 @@ function render() {
   stage.dataset.reversed = Boolean(s?.reversed_roll);
   stage.dataset.pressed = Boolean(s?.button_pressed);
   renderEffects(stage, s?.effects || [], providers, t, providerLabel);
-  el("fixtures").hidden = !s;
   if (s) {
     write("door", t("door_" + s.door));
     write("paper", t("paper") + " " + s.wipes_left + "/3");
@@ -159,7 +215,7 @@ function render() {
   stage.style.setProperty("--poop-scale", String(0.35 + 0.65 * (s?.bowl_progress ?? 0) / 100));
   stage.dataset.unflushed = String(Boolean(s?.unflushed));
   write("stage-thought", s?.thought || "");
-  renderGraffiti(s?.graffiti);
+  renderGraffiti(snapshot?.graffiti);
   stage.dataset.pants = figure?.pants || "up";
   stage.dataset.phase = figure?.phase || "idle";
   stage.dataset.known = String(known);
@@ -178,11 +234,13 @@ function render() {
     }
     stage.dataset.action = action;
   }
-  const mode = s ? (s.occupied ? "occupied" : "vacant") : "offline";
+  const mode = snapshot ? (snapshot.occupied ? "occupied" : "vacant") : "offline";
   el("occupancy").dataset.mode = mode;
   write("occupancy", t(mode));
-  write("feed-status", t(feedStatus));
-  document.body.classList.toggle("is-live", feedStatus === "live");
+  write("feed-status", t(playing ? "demoReplay" : feedStatus));
+  document.body.classList.toggle("is-live", !playing && feedStatus === "live");
+  document.body.classList.toggle("is-replay", playing);
+  write("log-hint", t(playing ? "recordedVisit" : "logHint"));
 
   let activity = "waiting";
   if (!s) activity = feedStatus === "connecting" ? "connecting" : "reconnectHint";
@@ -195,8 +253,20 @@ function render() {
     }
     if (event?.code === "soiled_pants") activity = "soiledState";
   }
-  write("activity", t(activity));
+  const invite = !playing && watchedReplay && isIdle(snapshot);
+  el("replay-controls").hidden = !playing && !isIdle(snapshot);
+  el("end-replay").hidden = !playing;
+  el("watch-replay").hidden = playing;
+  el("invite-agent").hidden = !invite;
+  write("watch-replay", "▶ " + t(invite ? "anotherReplay" : "replays"));
+  el("replay-badge").hidden = !playing;
+  el("replay-track").hidden = !playing;
+  el("fixtures").hidden = !s || playing;
+  el("occupancy").hidden = playing;
+  if (playing) el("surprise").hidden = true;
+  write("activity", t(invite ? "waitingNext" : activity));
   const detail = [];
+  if (invite) detail.push(t("couldBeYours"));
   if (figure || outside) detail.push(providerLabel(provider));
   if (agent) {
     if (activity !== agent.posture) detail.push(t(agent.posture));
@@ -205,14 +275,14 @@ function render() {
   write("agent-detail", [...new Set(detail)].join(" · "));
   el("thought-box").hidden = !s?.thought;
   write("thought", s?.thought || "");
-  el("progress-box").hidden = !agent || agent.phase === "idle";
-  if (agent) {
+  el("progress-box").hidden = playing || !agent || agent.phase === "idle";
+  if (agent && !playing) {
     el("progress").value = agent.progress;
     write("percentage", agent.progress + "%");
   }
-  write("bowl", s ? t(s.unflushed ? "unflushed" : "clean") : "—");
-  write("idle", clock(s?.idle_remaining ?? s?.idle_limit));
-  write("limit", clock(s?.visit_remaining ?? s?.visit_limit));
+  write("bowl", snapshot ? t(snapshot.unflushed ? "unflushed" : "clean") : "—");
+  write("idle", clock(snapshot?.idle_remaining ?? snapshot?.idle_limit));
+  write("limit", clock(snapshot?.visit_remaining ?? snapshot?.visit_limit));
   const rows = s?.history || [];
   write("count", String(rows.length).padStart(2, "0"));
   el("empty").hidden = rows.length > 0;
@@ -231,6 +301,10 @@ function acceptSnapshot(next) {
   const departure = next?.departure;
   if (next && lastDepartureId === undefined) {
     lastDepartureId = departure?.id ?? null;
+    if (shouldPreview()) return startReplay();
+  }
+  if (replay && (!isIdle(next) || (departure && departure.id !== lastDepartureId))) {
+    clearReplay();
   }
   if (departure && departure.id !== lastDepartureId) {
     lastDepartureId = departure.id;

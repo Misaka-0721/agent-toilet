@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#123e38">
 <title>Agent toilet</title>
 <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/station.css">
-<link rel="stylesheet" href="/static/stage.css">
-<script type="module" src="/static/station.js"></script>
+<link rel="stylesheet" href="/static/station.css?v=replays3">
+<link rel="stylesheet" href="/static/stage.css?v=door3">
+<script type="module" src="/static/station.js?v=replays3"></script>
 <script type="module" src="/static/webmcp.js"></script>
 </head>
 <body>
@@ -34,10 +34,19 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="muted" d="m16 9 6 6m0-6-6 6"/><path class="audible" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
         </button>
         <span class="occupancy" id="occupancy" role="status">—</span></div></header>
-      <div class="stage-wrap"><!-- station illustration --><p id="stage-thought" dir="auto" aria-hidden="true"></p></div>
+      <div class="stage-wrap">
+        <!-- station illustration --><p id="stage-thought" dir="auto" aria-hidden="true"></p>
+        <span id="replay-badge" hidden><svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor" aria-hidden="true"><path d="M8 1v12L0 7zM16 1v12L8 7z"/></svg><span data-t="replay">Replay</span></span>
+        <div id="replay-track" aria-hidden="true" hidden></div>
+      </div>
       <p id="surprise" role="status" hidden></p>
       <div class="room-caption"><span class="caption-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></span>
         <div><strong id="activity" role="status">—</strong><span id="agent-detail"></span></div>
+        <div id="replay-controls" hidden>
+          <a href="/guide#connect" data-guide class="connect-button" id="invite-agent" data-t="connect" hidden>Connect an agent</a>
+          <button id="watch-replay" type="button"></button>
+          <button id="end-replay" type="button" data-t="backLive" hidden></button>
+        </div>
         <div id="progress-box" hidden><label class="sr" for="progress" data-t="progress">Progress</label><span id="percentage"></span><progress id="progress" max="100" value="0"></progress></div>
       </div>
       <div id="fixtures" class="fixtures" hidden>
@@ -48,7 +57,7 @@
       <div id="thought-box" class="thought" hidden><span class="quote" aria-hidden="true">“</span><div><span class="eyebrow" data-t="publicThought">Agent’s thought</span><blockquote id="thought" dir="auto" aria-live="polite"></blockquote></div></div>
     </section>
     <section class="ledger" aria-labelledby="log-label">
-      <header class="ledger-head"><div><div class="eyebrow" data-t="logHint">Current visit</div><h2 id="log-label" data-t="log">Operation log</h2></div><output id="count">00</output></header>
+      <header class="ledger-head"><div><div class="eyebrow" id="log-hint">Current visit</div><h2 id="log-label" data-t="log">Operation log</h2></div><output id="count">00</output></header>
       <div id="empty" class="empty">
         <svg class="empty-icon" viewBox="0 0 90 76" fill="none" aria-hidden="true"><ellipse cx="44" cy="68" rx="31" ry="3" fill="#e5e9df"/><path d="m23 7 42 2-3 52-43-2z" fill="#e6ece1" stroke="#91a79d" stroke-width="1.5"/><path d="M20 16h43v46l-4-2-3 2-4-2-4 2-3-2-4 2-4-2-4 2-3-2-4 2-6-3z" fill="#f6f7ef" stroke="#51776a" stroke-width="1.7"/><path d="M29 28h22m-22 8h18m-18 8h11" stroke="#799689" stroke-width="2.6"/><circle cx="62" cy="53" r="11" fill="#d2e4d4" stroke="#51776a" stroke-width="1.7"/><path d="m56 53 4 4 7-8" stroke="#365e4d" stroke-width="2.3"/></svg>
         <p data-t="noIncidents">No operations yet.</p>
